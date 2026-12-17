@@ -71,6 +71,86 @@ function mergeRequestCookieHeader(
     .join('; ');
 }
 
+function decodeBase64Url(segment: string): Uint8Array | null {
+  try {
+    const normalized = segment.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = normalized.padEnd(
+      normalized.length + ((4 - (normalized.length % 4)) % 4),
+      '=',
+    );
+    const binary = atob(padded);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+  } catch {
+    return null;
+  }
+}
+
+async function isValidAccessToken(token: string | undefined): Promise<boolean> {
+  if (!token) {
+    return false;
+  }
+  const parts = token.split('.');
+  if (parts.length !== 3) {
+    return false;
+  }
+
+  const [headerB64, payloadB64, sigB64] = parts;
+  const payloadBytes = decodeBase64Url(payloadB64);
+  if (!payloadBytes) {
+    return false;
+  }
+
+  let payload: { sub?: unknown; exp?: unknown };
+  try {
+    payload = JSON.parse(new TextDecoder().decode(payloadBytes)) as {
+      sub?: unknown;
+      exp?: unknown;
+    };
+  } catch {
+    return false;
+  }
+
+  if (typeof payload.sub !== 'string' || typeof payload.exp !== 'number') {
+    return false;
+  }
+  if (payload.exp * 1000 <= Date.now()) {
+    return false;
+  }
+
+  const secret = process.env.JWT_ACCESS_SECRET;
+  if (!secret) {
+    return true;
+  }
+
+  const sigBytes = decodeBase64Url(sigB64);
+  if (!sigBytes) {
+    return false;
+  }
+
+  try {
+    const encoder = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+      'raw',
+      encoder.encode(secret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['verify'],
+    );
+    return await crypto.subtle.verify(
+      'HMAC',
+      key,
+      sigBytes as BufferSource,
+      encoder.encode(`${headerB64}.${payloadB64}`),
+    );
+  } catch {
+    return false;
+  }
+}
+
 function clearAuthCookiesOnResponse(response: NextResponse): NextResponse {
   response.cookies.delete(ACCESS_COOKIE);
   response.cookies.delete(REFRESH_COOKIE);
@@ -79,12 +159,13 @@ function clearAuthCookiesOnResponse(response: NextResponse): NextResponse {
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname, searchParams } = request.nextUrl;
-  const accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
+  const rawAccessToken = request.cookies.get(ACCESS_COOKIE)?.value;
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
+  const hasValidAccess = await isValidAccessToken(rawAccessToken);
   const isReauth = searchParams.has('reauth');
 
   if (pathname === '/') {
-    const target = accessToken || refreshToken ? '/tasks' : '/login';
+    const target = hasValidAccess || refreshToken ? '/tasks' : '/login';
     return NextResponse.redirect(new URL(target, request.url));
   }
 
@@ -92,18 +173,20 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     if (isReauth) {
       return clearAuthCookiesOnResponse(NextResponse.next());
     }
-    if (accessToken) {
+    if (hasValidAccess) {
       return NextResponse.redirect(new URL('/tasks', request.url));
     }
     return NextResponse.next();
   }
 
   if (isProtectedPath(pathname)) {
-    if (!accessToken && !refreshToken) {
-      return NextResponse.redirect(new URL('/login', request.url));
+    if (!hasValidAccess && !refreshToken) {
+      return clearAuthCookiesOnResponse(
+        NextResponse.redirect(new URL('/login', request.url)),
+      );
     }
 
-    if (!accessToken && refreshToken) {
+    if (!hasValidAccess && refreshToken) {
       try {
         const refreshRes = await fetch(`${getApiInternalUrl()}/api/v1/auth/refresh`, {
           method: 'POST',
