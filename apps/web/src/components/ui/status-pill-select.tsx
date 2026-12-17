@@ -169,23 +169,23 @@ export function StatusPillSelect({
             setOpen(false);
           }
         }}
-        className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold tracking-tight transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 disabled:opacity-60 ${currentMeta.triggerClasses}`}
+        className={`inline-flex h-11 items-center gap-2 rounded-lg border px-3 text-xs font-semibold tracking-tight transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 disabled:opacity-60 ${currentMeta.triggerClasses}`}
       >
         <CurrentIcon
-          className={`h-3.5 w-3.5 shrink-0 ${currentMeta.dotClasses}`}
+          className={`h-4 w-4 shrink-0 ${currentMeta.dotClasses}`}
           strokeWidth={1.75}
           aria-hidden="true"
         />
         <span>{currentMeta.label}</span>
         {disabled ? (
           <Loader2
-            className="h-3.5 w-3.5 shrink-0 animate-spin opacity-75"
+            className="h-4 w-4 shrink-0 animate-spin opacity-75"
             strokeWidth={1.75}
             aria-hidden="true"
           />
         ) : (
           <ChevronDown
-            className={`h-3.5 w-3.5 shrink-0 opacity-75 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+            className={`h-4 w-4 shrink-0 opacity-75 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
             strokeWidth={1.75}
             aria-hidden="true"
           />

@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserOption } from '@/lib/types';
 import {
   ActiveFilterChips,
+  AssigneeFilterSelect,
+  DesktopFilterPopover,
   MobileFilterDrawer,
   TaskFilterFields,
   type TaskFilterState,
@@ -222,7 +224,11 @@ describe('TaskFilterFields, ActiveFilterChips, MobileFilterDrawer, and TasksView
     );
 
     const searchInput = screen.getByLabelText(/search tasks/i);
+    expect(searchInput).toHaveAttribute('type', 'text');
     fireEvent.change(searchInput, { target: { value: 'authentication' } });
+    expect(
+      screen.getByRole('button', { name: /clear search/i }),
+    ).toBeInTheDocument();
 
     act(() => {
       vi.advanceTimersByTime(250);
@@ -243,9 +249,9 @@ describe('TaskFilterFields, ActiveFilterChips, MobileFilterDrawer, and TasksView
       { scroll: false },
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /^board$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^list$/i }));
     expect(replaceMock).toHaveBeenLastCalledWith(
-      '/tasks?status=TODO&view=board',
+      '/tasks?status=TODO&view=list',
       { scroll: false },
     );
 
@@ -255,5 +261,68 @@ describe('TaskFilterFields, ActiveFilterChips, MobileFilterDrawer, and TasksView
 
     fireEvent.click(within(drawer).getByRole('button', { name: /clear all/i }));
     expect(replaceMock).toHaveBeenLastCalledWith('/tasks', { scroll: false });
+  });
+
+  it('opens DesktopFilterPopover, updates priority/assignee, and closes on Escape', async () => {
+    const user = userEvent.setup();
+    const onChangeFilter = vi.fn();
+    const onResetFilters = vi.fn();
+
+    render(
+      <DesktopFilterPopover
+        filters={{
+          ...DEFAULT_FILTERS,
+          priority: 'HIGH',
+        }}
+        userOptions={USER_OPTIONS}
+        onChangeFilter={onChangeFilter}
+        onResetFilters={onResetFilters}
+        hasActiveFilters={true}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: /filters/i });
+    expect(trigger).toHaveTextContent('1');
+
+    await user.click(trigger);
+    const region = screen.getByRole('region', { name: /task filters/i });
+    expect(region).toBeInTheDocument();
+
+    await user.selectOptions(within(region).getByLabelText(/priority/i), 'LOW');
+    expect(onChangeFilter).toHaveBeenCalledWith('priority', 'LOW');
+
+    await user.selectOptions(
+      within(region).getByLabelText(/assignee/i),
+      'unassigned',
+    );
+    expect(onChangeFilter).toHaveBeenCalledWith('assigneeId', 'unassigned');
+
+    await user.keyboard('{Escape}');
+    expect(
+      screen.queryByRole('region', { name: /task filters/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('opens AssigneeFilterSelect, lists users and Unassigned, and invokes onChange', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+
+    render(
+      <AssigneeFilterSelect
+        value=""
+        userOptions={USER_OPTIONS}
+        onChange={onChange}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: /filter by assignee/i });
+    expect(trigger).toHaveTextContent('Assignee');
+
+    await user.click(trigger);
+    const listbox = screen.getByRole('listbox', { name: /assignee options/i });
+    expect(listbox).toBeInTheDocument();
+
+    await user.click(within(listbox).getByRole('button', { name: 'Bob Martinez' }));
+    expect(onChange).toHaveBeenCalledWith('11111111-1111-4111-8111-111111111103');
   });
 });

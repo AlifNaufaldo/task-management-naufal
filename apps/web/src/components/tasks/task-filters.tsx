@@ -6,9 +6,12 @@ import {
   Clock,
   Layers,
   RotateCcw,
+  SlidersHorizontal,
+  Users,
   X,
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { CustomSelect } from '@/components/ui/custom-select';
 import { useDialogFocusTrap } from '@/components/ui/focus-trap';
 import { SelectField } from '@/components/ui/select-field';
 import {
@@ -18,7 +21,12 @@ import {
   TASK_SORT_OPTIONS,
   TASK_STATUS_OPTIONS,
 } from '@/lib/task-helpers';
-import type { TaskPriority, TaskStatus, UserOption } from '@/lib/types';
+import type {
+  TaskPriority,
+  TaskStatus,
+  TaskStatusCounts,
+  UserOption,
+} from '@/lib/types';
 
 export type TaskFilterState = {
   status: TaskStatus | '';
@@ -47,20 +55,27 @@ const STATUS_TABS: Array<{
 
 export function TaskStatusTabs({
   value,
+  counts,
   onChange,
 }: {
   value: TaskStatus | '';
+  counts?: TaskStatusCounts;
   onChange: (nextStatus: TaskStatus | '') => void;
 }) {
   return (
     <div
       role="tablist"
       aria-label="Filter tasks by status"
-      className="flex items-center gap-1 overflow-x-auto rounded-xl border border-slate-200/90 bg-slate-100/80 p-1"
+      className="flex h-11 items-stretch gap-1 overflow-x-auto rounded-lg border border-slate-300 bg-slate-100/80 p-1 shadow-2xs"
     >
       {STATUS_TABS.map((tab) => {
         const active = value === tab.value;
         const Icon = tab.Icon;
+        const count = counts
+          ? tab.value === ''
+            ? counts.all
+            : counts[tab.value]
+          : undefined;
         return (
           <button
             key={tab.value || 'all'}
@@ -72,20 +87,31 @@ export function TaskStatusTabs({
                 onChange(tab.value);
               }
             }}
-            className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${
+            className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 sm:px-3 sm:text-sm ${
               active
-                ? 'bg-white text-slate-900 shadow-2xs'
+                ? 'bg-white font-semibold text-slate-900 shadow-2xs'
                 : 'text-slate-600 hover:bg-white/60 hover:text-slate-900'
             }`}
           >
             <Icon
-              className={`h-3.5 w-3.5 shrink-0 ${
+              className={`h-4 w-4 shrink-0 ${
                 active ? 'text-slate-900' : 'text-slate-500'
               }`}
               strokeWidth={1.75}
               aria-hidden="true"
             />
             <span>{tab.label}</span>
+            {typeof count === 'number' ? (
+              <span
+                className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                  active
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-200/80 text-slate-700'
+                }`}
+              >
+                {count}
+              </span>
+            ) : null}
           </button>
         );
       })}
@@ -323,6 +349,190 @@ function hasAnyDraftFilter(draft: TaskFilterState): boolean {
       draft.priority ||
       draft.assigneeId ||
       draft.sort !== 'createdAt:desc',
+  );
+}
+
+export function AssigneeFilterSelect({
+  value,
+  userOptions,
+  onChange,
+}: {
+  value: string;
+  userOptions: UserOption[];
+  onChange: (nextAssigneeId: string) => void;
+}) {
+  return (
+    <CustomSelect
+      ariaLabel="Filter by assignee"
+      listboxLabel="Assignee options"
+      value={value}
+      onChange={onChange}
+      placeholder="Assignee"
+      highlightWhenSet={true}
+      align="right"
+      className="max-w-44"
+      menuClassName="w-56"
+      icon={<Users className="h-4 w-4" strokeWidth={1.75} />}
+      options={[
+        { value: '', label: 'Assignee' },
+        { value: 'unassigned', label: 'Unassigned' },
+        ...userOptions.map((u) => ({ value: u.id, label: u.name })),
+      ]}
+    />
+  );
+}
+
+export function DesktopFilterPopover({
+  filters,
+  userOptions,
+  onChangeFilter,
+  onResetFilters,
+  hasActiveFilters,
+}: {
+  filters: TaskFilterState;
+  userOptions: UserOption[];
+  onChangeFilter: (key: keyof TaskFilterState, value: string) => void;
+  onResetFilters: () => void;
+  hasActiveFilters: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const panelId = useId();
+  const activeCount =
+    (filters.priority ? 1 : 0) + (filters.assigneeId ? 1 : 0);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((prev) => !prev)}
+        className={`inline-flex h-11 items-center gap-2 rounded-lg border px-3 text-sm font-medium whitespace-nowrap transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${
+          open || activeCount > 0
+            ? 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800'
+            : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+        }`}
+      >
+        <SlidersHorizontal
+          className="h-4 w-4 shrink-0"
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
+        <span>Filters</span>
+        {activeCount > 0 ? (
+          <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-white px-1.5 py-0.5 font-mono text-xs font-semibold text-slate-900 tabular-nums">
+            {activeCount}
+          </span>
+        ) : null}
+      </button>
+
+      {open ? (
+        <div
+          id={panelId}
+          role="region"
+          aria-label="Task filters"
+          className="absolute right-0 z-30 mt-2 w-72 rounded-xl border border-slate-200/90 bg-white p-4 shadow-lg"
+        >
+          <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <span className="text-xs font-semibold tracking-wide text-slate-900 uppercase">
+              Filter by
+            </span>
+            {hasActiveFilters ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onResetFilters();
+                  setOpen(false);
+                }}
+                className="text-xs font-medium text-slate-600 underline underline-offset-4 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              >
+                Reset all
+              </button>
+            ) : null}
+          </div>
+
+          <div className="mt-3 space-y-3">
+            <div>
+              <label
+                htmlFor="popover-filter-priority"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Priority
+              </label>
+              <SelectField
+                id="popover-filter-priority"
+                wrapperClassName="mt-1"
+                value={filters.priority}
+                onChange={(event) =>
+                  onChangeFilter('priority', event.target.value)
+                }
+              >
+                <option value="">All priorities</option>
+                {TASK_PRIORITY_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </SelectField>
+            </div>
+
+            <div>
+              <label
+                htmlFor="popover-filter-assignee"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Assignee
+              </label>
+              <SelectField
+                id="popover-filter-assignee"
+                wrapperClassName="mt-1"
+                value={filters.assigneeId}
+                onChange={(event) =>
+                  onChangeFilter('assigneeId', event.target.value)
+                }
+              >
+                <option value="">Anyone</option>
+                <option value="unassigned">Unassigned</option>
+                {userOptions.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.name}
+                  </option>
+                ))}
+              </SelectField>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

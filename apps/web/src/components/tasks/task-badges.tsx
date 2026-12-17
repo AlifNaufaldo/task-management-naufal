@@ -57,15 +57,27 @@ const PRIORITY_STYLES: Record<
   },
 };
 
-export function TaskStatusBadge({ status }: { status: TaskStatus }) {
+export function TaskStatusBadge({
+  status,
+  size = 'sm',
+}: {
+  status: TaskStatus;
+  size?: 'sm' | 'md';
+}) {
   const meta = STATUS_STYLES[status];
   const Icon = meta.Icon;
+  const sizeClasses =
+    size === 'md'
+      ? 'h-11 gap-2 rounded-lg px-3 text-xs font-semibold'
+      : 'gap-1.5 rounded-md px-2 py-0.5 text-xs font-semibold';
+  const iconSize = size === 'md' ? 'h-4 w-4' : 'h-3.5 w-3.5';
+
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold tracking-tight ${meta.classes}`}
+      className={`inline-flex items-center border tracking-tight ${sizeClasses} ${meta.classes}`}
     >
       <Icon
-        className={`h-3.5 w-3.5 shrink-0 ${meta.iconClasses}`}
+        className={`${iconSize} shrink-0 ${meta.iconClasses}`}
         strokeWidth={1.75}
         aria-hidden="true"
       />
@@ -74,15 +86,27 @@ export function TaskStatusBadge({ status }: { status: TaskStatus }) {
   );
 }
 
-export function TaskPriorityBadge({ priority }: { priority: TaskPriority }) {
+export function TaskPriorityBadge({
+  priority,
+  size = 'sm',
+}: {
+  priority: TaskPriority;
+  size?: 'sm' | 'md';
+}) {
   const meta = PRIORITY_STYLES[priority];
   const Icon = meta.Icon;
+  const sizeClasses =
+    size === 'md'
+      ? 'h-11 gap-2 rounded-lg px-3 text-xs font-semibold'
+      : 'gap-1 rounded-md px-2 py-0.5 text-xs font-semibold';
+  const iconSize = size === 'md' ? 'h-4 w-4' : 'h-3.5 w-3.5';
+
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold tracking-tight ${meta.classes}`}
+      className={`inline-flex items-center border tracking-tight ${sizeClasses} ${meta.classes}`}
     >
       <Icon
-        className={`h-3.5 w-3.5 shrink-0 ${meta.iconClasses}`}
+        className={`${iconSize} shrink-0 ${meta.iconClasses}`}
         strokeWidth={1.75}
         aria-hidden="true"
       />

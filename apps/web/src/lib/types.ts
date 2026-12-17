@@ -40,12 +40,20 @@ export type TaskItem = {
   };
 };
 
+export type TaskStatusCounts = {
+  all: number;
+  TODO: number;
+  IN_PROGRESS: number;
+  DONE: number;
+};
+
 export type PaginatedResponse<T> = {
   items: T[];
   page: number;
   limit: number;
   total: number;
   totalPages: number;
+  statusCounts?: TaskStatusCounts;
 };
 
 export type TaskComment = {

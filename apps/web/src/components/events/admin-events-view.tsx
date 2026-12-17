@@ -4,14 +4,27 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   Activity,
   AlertCircle,
+  ArrowUp,
+  Calendar,
+  Check,
+  ChevronDown,
   Code2,
+  Copy,
+  Database,
+  Layers,
   RotateCcw,
   ShieldAlert,
+  Users,
+  Zap,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import {
+  Fragment,
+  useMemo,
+  useState,
+} from 'react';
+import { CustomSelect } from '@/components/ui/custom-select';
 import { Pagination } from '@/components/ui/pagination';
-import { SelectField } from '@/components/ui/select-field';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { formatDateTime } from '@/lib/task-helpers';
 import {
@@ -24,6 +37,71 @@ import {
 import { useCurrentUser } from '@/providers/auth-provider';
 
 const WINDOW_OPTIONS = [7, 14, 30] as const;
+const PAGE_SIZE_OPTIONS = [10, 20, 50] as const;
+
+function getEventBadgeClasses(name: string): {
+  pill: string;
+  dot: string;
+  bar: string;
+} {
+  if (name.startsWith('auth_')) {
+    return {
+      pill: 'border-violet-200 bg-violet-50 text-violet-900',
+      dot: 'bg-violet-500',
+      bar: 'bg-violet-600',
+    };
+  }
+  if (name.startsWith('task_')) {
+    return {
+      pill: 'border-sky-200 bg-sky-50 text-sky-900',
+      dot: 'bg-sky-500',
+      bar: 'bg-sky-600',
+    };
+  }
+  if (name.startsWith('comment_')) {
+    return {
+      pill: 'border-emerald-200 bg-emerald-50 text-emerald-900',
+      dot: 'bg-emerald-500',
+      bar: 'bg-emerald-600',
+    };
+  }
+  return {
+    pill: 'border-slate-200 bg-slate-100 text-slate-800',
+    dot: 'bg-slate-500',
+    bar: 'bg-slate-700',
+  };
+}
+
+function EventNameFilter({
+  value,
+  onChange,
+}: {
+  value: EventName | '';
+  onChange: (nextValue: EventName | '') => void;
+}) {
+  return (
+    <CustomSelect
+      id="events-filter-name"
+      ariaLabel="Filter by event name"
+      listboxLabel="Event name options"
+      value={value}
+      onChange={(next) => onChange(next as EventName | '')}
+      placeholder="All event names"
+      highlightWhenSet={true}
+      className="w-52"
+      menuClassName="w-56 max-h-52"
+      options={[
+        { value: '', label: 'All event names' },
+        ...ALLOWED_EVENT_NAMES.map((eventName) => ({
+          value: eventName,
+          label: eventName,
+          dotClassName: getEventBadgeClasses(eventName).dot,
+          mono: true,
+        })),
+      ]}
+    />
+  );
+}
 
 export function AdminEventsView() {
   const { user } = useCurrentUser();
@@ -32,7 +110,23 @@ export function AdminEventsView() {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState<number>(10);
   const [expandedEventId, setExpandedEventId] = useState<string | null>(null);
+  const [copiedEventId, setCopiedEventId] = useState<string | null>(null);
+
+  const handleCopyJson = async (eventId: string, properties: unknown) => {
+    try {
+      await navigator.clipboard.writeText(
+        JSON.stringify(properties ?? {}, null, 2),
+      );
+      setCopiedEventId(eventId);
+      setTimeout(() => {
+        setCopiedEventId((prev) => (prev === eventId ? null : prev));
+      }, 1800);
+    } catch {
+      // Clipboard API unavailable in non-secure context
+    }
+  };
 
   const isAdmin = user.role === 'ADMIN';
 
@@ -48,7 +142,7 @@ export function AdminEventsView() {
   const eventsQueryString = useMemo(() => {
     const qs = new URLSearchParams();
     qs.set('page', String(page));
-    qs.set('limit', '20');
+    qs.set('limit', String(limit));
     if (nameFilter) {
       qs.set('name', nameFilter);
     }
@@ -59,7 +153,7 @@ export function AdminEventsView() {
       qs.set('to', `${toDate}T23:59:59.999Z`);
     }
     return qs.toString();
-  }, [page, nameFilter, fromDate, toDate]);
+  }, [page, limit, nameFilter, fromDate, toDate]);
 
   const statsQuery = useQuery({
     queryKey: ['events', 'stats', statsQueryString],
@@ -132,13 +226,17 @@ export function AdminEventsView() {
     <section aria-labelledby="events-dashboard-heading" className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-slate-600">
-            <Activity className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs font-medium text-slate-700 shadow-2xs">
+            <Activity
+              className="h-4 w-4 shrink-0 text-emerald-600"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span>Telemetry &amp; Audit</span>
           </div>
           <h1
             id="events-dashboard-heading"
-            className="mt-1 text-2xl font-semibold tracking-tight text-slate-900"
+            className="mt-2.5 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl"
           >
             Event Analytics
           </h1>
@@ -150,7 +248,7 @@ export function AdminEventsView() {
         <div
           role="group"
           aria-label="Analytics time window"
-          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1"
+          className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white p-1 shadow-2xs"
         >
           {WINDOW_OPTIONS.map((windowDays) => {
             const active = days === windowDays;
@@ -162,8 +260,8 @@ export function AdminEventsView() {
                 onClick={() => setDays(windowDays)}
                 className={`inline-flex min-h-11 min-w-12 items-center justify-center rounded-lg px-3 py-1.5 text-xs font-semibold tabular-nums transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${
                   active
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-700 hover:bg-slate-100'
+                    ? 'bg-slate-900 text-white shadow-2xs'
+                    : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                 }`}
               >
                 {windowDays}d
@@ -178,10 +276,10 @@ export function AdminEventsView() {
           {[0, 1, 2, 3].map((idx) => (
             <div
               key={idx}
-              className="rounded-xl border border-slate-200 bg-white p-4"
+              className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs"
             >
-              <div className="h-3 w-24 rounded bg-slate-200" />
-              <div className="mt-3 h-7 w-16 rounded bg-slate-200" />
+              <div className="h-3 w-24 animate-pulse rounded bg-slate-200" />
+              <div className="mt-3 h-8 w-20 animate-pulse rounded bg-slate-200" />
             </div>
           ))}
         </div>
@@ -191,7 +289,11 @@ export function AdminEventsView() {
           className="rounded-xl border border-red-300 bg-red-50 p-5"
         >
           <div className="flex items-center gap-2 text-sm font-semibold text-red-900">
-            <AlertCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <AlertCircle
+              className="h-4 w-4 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span>Failed to load statistics</span>
           </div>
           <p className="mt-1 text-sm text-red-800">
@@ -214,43 +316,106 @@ export function AdminEventsView() {
           }`}
         >
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <div className="rounded-xl border border-slate-200/90 bg-white p-4">
-              <p className="text-xs font-medium text-slate-600">Total events</p>
-              <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">
+            <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-slate-600">
+                  Total events
+                </p>
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+                  <Zap
+                    className="h-4 w-4 shrink-0"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </span>
+              </div>
+              <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 tabular-nums sm:text-3xl">
                 {stats.total.toLocaleString()}
               </p>
+              <p className="mt-1 text-xs text-slate-500 tabular-nums">
+                ~{Math.round(stats.total / days).toLocaleString()} / day avg
+              </p>
             </div>
-            <div className="rounded-xl border border-slate-200/90 bg-white p-4">
-              <p className="text-xs font-medium text-slate-600">Unique users</p>
-              <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">
+
+            <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-slate-600">
+                  Unique users
+                </p>
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
+                  <Users
+                    className="h-4 w-4 shrink-0"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </span>
+              </div>
+              <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 tabular-nums sm:text-3xl">
                 {stats.uniqueUsers.toLocaleString()}
               </p>
-            </div>
-            <div className="rounded-xl border border-slate-200/90 bg-white p-4">
-              <p className="text-xs font-medium text-slate-600">
-                Unique sessions
+              <p className="mt-1 text-xs text-slate-500">
+                Authenticated actors
               </p>
-              <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">
+            </div>
+
+            <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-slate-600">
+                  Unique sessions
+                </p>
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                  <Layers
+                    className="h-4 w-4 shrink-0"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </span>
+              </div>
+              <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 tabular-nums sm:text-3xl">
                 {stats.uniqueSessions.toLocaleString()}
               </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Browser sessions tracked
+              </p>
             </div>
-            <div className="rounded-xl border border-slate-200/90 bg-white p-4">
-              <p className="text-xs font-medium text-slate-600">Window</p>
-              <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">
-                Last {days} days
+
+            <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-slate-600">
+                  Active window
+                </p>
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-violet-50 text-violet-700">
+                  <Calendar
+                    className="h-4 w-4 shrink-0"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </span>
+              </div>
+              <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 tabular-nums sm:text-3xl">
+                {days}d
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                UTC rolling window
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
-            <div className="rounded-xl border border-slate-200/90 bg-white p-5 lg:col-span-3">
-              <div className="flex items-baseline justify-between gap-2">
-                <h2 className="text-base font-semibold tracking-tight text-slate-900">
-                  Ingested events per UTC day (last {days} days)
-                </h2>
+            <div className="flex flex-col rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs lg:col-span-3 lg:h-80">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold tracking-tight text-slate-900">
+                    Ingested events per UTC day
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Last {days} days · Peak {maxDayCount.toLocaleString()}{' '}
+                    {maxDayCount === 1 ? 'event' : 'events'}
+                  </p>
+                </div>
                 {nameFilter ? (
-                  <span className="font-mono text-xs font-medium text-slate-600">
-                    Filtered: {nameFilter}
+                  <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-xs font-medium text-slate-700">
+                    {nameFilter}
                   </span>
                 ) : null}
               </div>
@@ -261,82 +426,111 @@ export function AdminEventsView() {
                 </p>
               ) : (
                 <div className="mt-5">
-                  <div
-                    role="img"
-                    aria-label={`Daily event volume bar chart across ${days} days`}
-                    className="flex h-44 items-end gap-1.5 border-b border-slate-200 pb-2"
-                  >
-                    {stats.byDay.map((bucket) => {
-                      const heightPct =
-                        bucket.count === 0
-                          ? 2
-                          : Math.max(
-                              8,
-                              Math.round((bucket.count / maxDayCount) * 100),
-                            );
-                      return (
-                        <div
-                          key={bucket.date}
-                          title={`${bucket.date}: ${bucket.count} events`}
-                          className="group flex h-full flex-1 flex-col items-center justify-end"
-                        >
-                          <span className="mb-1 hidden font-mono text-[10px] font-semibold text-slate-700 tabular-nums group-hover:block">
-                            {bucket.count}
-                          </span>
+                  <div className="relative">
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-0 bottom-2 flex flex-col justify-between"
+                    >
+                      <div className="border-t border-dashed border-slate-200/80" />
+                      <div className="border-t border-dashed border-slate-200/80" />
+                      <div className="border-t border-dashed border-slate-200/80" />
+                    </div>
+                    <div
+                      role="img"
+                      aria-label={`Daily event volume bar chart across ${days} days`}
+                      className="relative flex h-44 items-end gap-1.5 border-b border-slate-200 pb-2"
+                    >
+                      {stats.byDay.map((bucket) => {
+                        const heightPct =
+                          bucket.count === 0
+                            ? 3
+                            : Math.max(
+                                10,
+                                Math.round((bucket.count / maxDayCount) * 100),
+                              );
+                        return (
                           <div
-                            style={{ height: `${heightPct}%` }}
-                            className={`w-full rounded-t transition ${
-                              bucket.count > 0
-                                ? 'bg-slate-800 group-hover:bg-slate-950'
-                                : 'bg-slate-200'
-                            }`}
-                          />
-                        </div>
-                      );
-                    })}
+                            key={bucket.date}
+                            title={`${bucket.date}: ${bucket.count} events`}
+                            className="group relative flex h-full flex-1 flex-col items-center justify-end"
+                          >
+                            <span className="pointer-events-none absolute -top-6 z-10 rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white opacity-0 shadow-xs transition group-hover:opacity-100 tabular-nums">
+                              {bucket.count}
+                            </span>
+                            <div
+                              style={{ height: `${heightPct}%` }}
+                              className={`w-full max-w-8 rounded-t-md transition-colors ${
+                                bucket.count > 0
+                                  ? 'bg-slate-800 group-hover:bg-sky-600'
+                                  : 'bg-slate-200/70'
+                              }`}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="mt-2 flex items-center justify-between text-xs text-slate-600 tabular-nums">
+                  <div className="mt-2.5 flex items-center justify-between font-mono text-[11px] text-slate-500 tabular-nums">
                     <span>{stats.byDay[0]?.date}</span>
-                    <span>
-                      Peak: {maxDayCount} {maxDayCount === 1 ? 'event' : 'events'}
-                    </span>
                     <span>{stats.byDay[stats.byDay.length - 1]?.date}</span>
                   </div>
                 </div>
               )}
             </div>
 
-            <div className="rounded-xl border border-slate-200/90 bg-white p-5 lg:col-span-2">
-              <h2 className="text-base font-semibold tracking-tight text-slate-900">
-                Volume by event type
-              </h2>
+            <div className="flex flex-col rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs lg:col-span-2 lg:h-80">
+              <div className="flex shrink-0 items-baseline justify-between gap-2">
+                <h2 className="text-base font-semibold tracking-tight text-slate-900">
+                  Volume by event type
+                </h2>
+                <span className="text-xs text-slate-500">Click to filter</span>
+              </div>
               {stats.byName.length === 0 ? (
                 <p className="mt-4 text-sm text-slate-600">
                   No events recorded in the selected window.
                 </p>
               ) : (
-                <ul className="mt-4 space-y-2.5">
+                <ul className="mt-4 min-h-0 max-h-64 flex-1 space-y-2.5 overflow-y-auto overscroll-contain pr-1 lg:max-h-none">
                   {stats.byName.map((row) => {
                     const pct = Math.max(
                       4,
                       Math.round((row.count / maxNameCount) * 100),
                     );
+                    const badge = getEventBadgeClasses(row.name);
+                    const isSelected = nameFilter === row.name;
                     return (
-                      <li key={row.name} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-mono font-medium text-slate-900">
-                            {row.name}
-                          </span>
-                          <span className="font-semibold text-slate-700 tabular-nums">
-                            {row.count.toLocaleString()}
-                          </span>
-                        </div>
-                        <div className="h-2 w-full overflow-hidden rounded bg-slate-100">
-                          <div
-                            style={{ width: `${pct}%` }}
-                            className="h-full rounded bg-slate-800"
-                          />
-                        </div>
+                      <li key={row.name}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNameFilter(
+                              isSelected ? '' : (row.name as EventName),
+                            );
+                            setPage(1);
+                          }}
+                          className={`w-full rounded-lg p-1.5 text-left transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${
+                            isSelected ? 'bg-slate-100/80 ring-1 ring-slate-300' : ''
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="inline-flex items-center gap-2 font-mono font-medium text-slate-900">
+                              <span
+                                className={`h-2 w-2 rounded-full ${badge.dot}`}
+                                aria-hidden="true"
+                              />
+                              {row.name}
+                            </span>
+                            <span className="font-semibold text-slate-700 tabular-nums">
+                              {row.count.toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                            <div
+                              style={{ width: `${pct}%` }}
+                              className={`h-full rounded-full ${badge.bar}`}
+                            />
+                          </div>
+                        </button>
                       </li>
                     );
                   })}
@@ -347,96 +541,76 @@ export function AdminEventsView() {
         </div>
       ) : null}
 
-      <div className="rounded-xl border border-slate-200/90 bg-white p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+      <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
+        <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="text-base font-semibold tracking-tight text-slate-900">
               Raw event log
             </h2>
-            <p className="mt-0.5 text-xs text-slate-600">
-              Inspect ingested payloads ordered newest-first. Click any row
-              action to expand JSON properties.
+            <p className="mt-0.5 text-xs text-slate-500">
+              Newest-first telemetry stream. Expand any event to inspect or copy
+              its JSON payload.
             </p>
           </div>
-          {hasLogFilters ? (
-            <button
-              type="button"
-              onClick={() => {
-                setNameFilter('');
-                setFromDate('');
-                setToDate('');
-                setPage(1);
-              }}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
-            >
-              <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>Reset log filters</span>
-            </button>
-          ) : null}
-        </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div>
-            <label
-              htmlFor="events-filter-name"
-              className="block text-xs font-medium text-slate-700"
-            >
-              Event name
-            </label>
-            <SelectField
-              id="events-filter-name"
-              wrapperClassName="mt-1"
+          <div className="flex flex-wrap items-center gap-2">
+            <EventNameFilter
               value={nameFilter}
-              onChange={(event) => {
-                setNameFilter(event.target.value as EventName | '');
+              onChange={(nextValue) => {
+                setNameFilter(nextValue);
                 setPage(1);
               }}
-            >
-              <option value="">All event names</option>
-              {ALLOWED_EVENT_NAMES.map((eventName) => (
-                <option key={eventName} value={eventName}>
-                  {eventName}
-                </option>
-              ))}
-            </SelectField>
-          </div>
+            />
 
-          <div>
-            <label
-              htmlFor="events-filter-from"
-              className="block text-xs font-medium text-slate-700"
-            >
-              From date (UTC)
-            </label>
             <input
               id="events-filter-from"
               type="date"
+              aria-label="From date (UTC)"
+              title="From date (UTC)"
               value={fromDate}
               onChange={(event) => {
                 setFromDate(event.target.value);
                 setPage(1);
               }}
-              className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 tabular-nums focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none sm:text-sm"
+              className="min-h-11 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-base text-slate-900 shadow-2xs tabular-nums focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none sm:text-xs"
             />
-          </div>
 
-          <div>
-            <label
-              htmlFor="events-filter-to"
-              className="block text-xs font-medium text-slate-700"
-            >
-              To date (UTC)
-            </label>
+            <span className="text-xs text-slate-400" aria-hidden="true">
+              –
+            </span>
+
             <input
               id="events-filter-to"
               type="date"
+              aria-label="To date (UTC)"
+              title="To date (UTC)"
               value={toDate}
               onChange={(event) => {
                 setToDate(event.target.value);
                 setPage(1);
               }}
-              className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 tabular-nums focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none sm:text-sm"
+              className="min-h-11 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-base text-slate-900 shadow-2xs tabular-nums focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none sm:text-xs"
             />
+
+            {hasLogFilters ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setNameFilter('');
+                  setFromDate('');
+                  setToDate('');
+                  setPage(1);
+                }}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              >
+                <RotateCcw
+                  className="h-4 w-4 shrink-0"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>Reset</span>
+              </button>
+            ) : null}
           </div>
         </div>
 
@@ -444,7 +618,10 @@ export function AdminEventsView() {
           <div role="status" className="mt-5 space-y-2">
             <p className="text-xs text-slate-600">Loading event log...</p>
             {[0, 1, 2, 3].map((idx) => (
-              <div key={idx} className="h-11 w-full rounded-lg bg-slate-100" />
+              <div
+                key={idx}
+                className="h-12 w-full animate-pulse rounded-lg bg-slate-100"
+              />
             ))}
           </div>
         ) : eventsQuery.isError ? (
@@ -480,81 +657,265 @@ export function AdminEventsView() {
               eventsQuery.isPlaceholderData ? 'opacity-70' : 'opacity-100'
             }`}
           >
-            <div className="overflow-x-auto rounded-xl border border-slate-200">
-              <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                <thead className="bg-slate-50 text-slate-700">
+            <div className="space-y-3 md:hidden">
+              {eventsData.items.map((item) => {
+                const isExpanded = expandedEventId === item.eventId;
+                const isCopied = copiedEventId === item.eventId;
+                const badge = getEventBadgeClasses(item.name);
+                return (
+                  <div
+                    key={item.eventId}
+                    className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-xs font-medium ${badge.pill}`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${badge.dot}`}
+                          aria-hidden="true"
+                        />
+                        {item.name}
+                      </span>
+                      <span className="font-mono text-[11px] text-slate-500 tabular-nums">
+                        {formatDateTime(item.receivedAt)}
+                      </span>
+                    </div>
+
+                    <div className="mt-2.5 space-y-1 text-xs text-slate-600">
+                      <div className="truncate font-mono text-[11px] text-slate-700">
+                        {item.url}
+                      </div>
+                      <div className="flex items-center justify-between font-mono text-[11px] text-slate-500">
+                        <span>
+                          {item.userId
+                            ? `user:${item.userId.slice(0, 8)}`
+                            : 'anonymous'}
+                        </span>
+                        <span>{item.sessionId.slice(0, 14)}</span>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                      <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                        {item.eventId.slice(0, 12)}
+                      </span>
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        onClick={() =>
+                          setExpandedEventId(isExpanded ? null : item.eventId)
+                        }
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                      >
+                        <Code2
+                          className="h-4 w-4 shrink-0"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        <span>{isExpanded ? 'Hide JSON' : 'Payload'}</span>
+                        <ChevronDown
+                          className={`h-4 w-4 shrink-0 transition-transform ${
+                            isExpanded ? 'rotate-180' : ''
+                          }`}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </div>
+
+                    {isExpanded ? (
+                      <div className="mt-2.5 overflow-hidden rounded-lg border border-slate-800 bg-slate-950">
+                        <div className="flex items-center justify-between border-b border-slate-800 px-3 py-2">
+                          <span className="font-mono text-[11px] text-slate-400">
+                            properties.json
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleCopyJson(item.eventId, item.properties)
+                            }
+                            className="inline-flex min-h-8 items-center gap-1 rounded px-2 py-1 font-mono text-[11px] text-slate-300 transition hover:bg-slate-800 hover:text-white"
+                          >
+                            {isCopied ? (
+                              <>
+                                <Check
+                                  className="h-3.5 w-3.5 text-emerald-400"
+                                  strokeWidth={1.75}
+                                  aria-hidden="true"
+                                />
+                                <span>Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy
+                                  className="h-3.5 w-3.5"
+                                  strokeWidth={1.75}
+                                  aria-hidden="true"
+                                />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                        <pre className="max-h-64 overflow-x-auto p-3 font-mono text-[11px] leading-relaxed text-slate-100">
+                          {JSON.stringify(item.properties ?? {}, null, 2)}
+                        </pre>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden overflow-hidden rounded-xl border border-slate-200/90 md:block">
+              <table className="w-full table-fixed divide-y divide-slate-200 text-left text-xs">
+                <thead className="bg-slate-50/90 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                   <tr>
-                    <th scope="col" className="px-3 py-2.5 font-semibold">
+                    <th scope="col" className="w-[24%] px-4 py-3">
                       Event
                     </th>
-                    <th scope="col" className="px-3 py-2.5 font-semibold">
+                    <th scope="col" className="w-[18%] px-4 py-3">
                       Received
                     </th>
-                    <th scope="col" className="px-3 py-2.5 font-semibold">
-                      User / Session
+                    <th scope="col" className="w-[20%] px-4 py-3">
+                      Actor / Session
                     </th>
-                    <th scope="col" className="px-3 py-2.5 font-semibold">
+                    <th scope="col" className="w-[22%] px-4 py-3">
                       URL
                     </th>
-                    <th scope="col" className="px-3 py-2.5 font-semibold">
+                    <th scope="col" className="w-[16%] px-4 py-3 text-right">
                       Payload
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 bg-white">
+                <tbody className="divide-y divide-slate-200/80 bg-white">
                   {eventsData.items.map((item) => {
                     const isExpanded = expandedEventId === item.eventId;
+                    const isCopied = copiedEventId === item.eventId;
+                    const badge = getEventBadgeClasses(item.name);
                     return (
-                      <tr key={item.eventId} className="align-top">
-                        <td className="px-3 py-2.5">
-                          <div className="font-mono font-semibold text-slate-900">
-                            {item.name}
-                          </div>
-                          <div className="mt-0.5 font-mono text-[11px] text-slate-500 tabular-nums">
-                            {item.eventId.slice(0, 12)}
-                          </div>
-                        </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap text-slate-700 tabular-nums">
-                          {formatDateTime(item.receivedAt)}
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <div className="font-mono text-[11px] text-slate-800">
-                            {item.userId
-                              ? `user:${item.userId.slice(0, 8)}`
-                              : 'anonymous'}
-                          </div>
-                          <div className="font-mono text-[11px] text-slate-500">
-                            {item.sessionId.slice(0, 14)}
-                          </div>
-                        </td>
-                        <td className="max-w-52 truncate px-3 py-2.5 text-slate-700">
-                          {item.url}
-                        </td>
-                        <td className="px-3 py-2">
-                          <button
-                            type="button"
-                            aria-expanded={isExpanded}
-                            onClick={() =>
-                              setExpandedEventId(
-                                isExpanded ? null : item.eventId,
-                              )
-                            }
-                            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                      <Fragment key={item.eventId}>
+                        <tr
+                          className={`align-middle transition-colors ${
+                            isExpanded
+                              ? 'bg-slate-50/90'
+                              : 'hover:bg-slate-50/70'
+                          }`}
+                        >
+                          <td className="px-4 py-3">
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-xs font-medium ${badge.pill}`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${badge.dot}`}
+                                aria-hidden="true"
+                              />
+                              {item.name}
+                            </span>
+                            <div className="mt-1 pl-1 font-mono text-[11px] text-slate-400 tabular-nums">
+                              {item.eventId.slice(0, 12)}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap text-slate-700 tabular-nums">
+                            {formatDateTime(item.receivedAt)}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="truncate font-mono text-[11px] font-medium text-slate-800">
+                              {item.userId
+                                ? `user:${item.userId.slice(0, 8)}`
+                                : 'anonymous'}
+                            </div>
+                            <div className="mt-0.5 truncate font-mono text-[11px] text-slate-400">
+                              {item.sessionId.slice(0, 14)}
+                            </div>
+                          </td>
+                          <td
+                            className="truncate px-4 py-3 font-mono text-[11px] text-slate-600"
+                            title={item.url}
                           >
-                            <Code2
-                              className="h-3.5 w-3.5"
-                              strokeWidth={1.75}
-                              aria-hidden="true"
-                            />
-                            <span>{isExpanded ? 'Hide JSON' : 'Inspect JSON'}</span>
-                          </button>
-                          {isExpanded ? (
-                            <pre className="mt-2 max-w-xs overflow-x-auto rounded-lg border border-slate-800 bg-slate-950 p-2.5 font-mono text-[11px] text-slate-100">
-                              {JSON.stringify(item.properties ?? {}, null, 2)}
-                            </pre>
-                          ) : null}
-                        </td>
-                      </tr>
+                            {item.url}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <button
+                              type="button"
+                              aria-expanded={isExpanded}
+                              onClick={() =>
+                                setExpandedEventId(
+                                  isExpanded ? null : item.eventId,
+                                )
+                              }
+                              className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${
+                                isExpanded
+                                  ? 'border-slate-900 bg-slate-900 text-white'
+                                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                              }`}
+                            >
+                              <Code2
+                                className="h-4 w-4 shrink-0"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
+                              <span>{isExpanded ? 'Hide' : 'Inspect'}</span>
+                            </button>
+                          </td>
+                        </tr>
+
+                        {isExpanded ? (
+                          <tr className="bg-slate-50/70">
+                            <td colSpan={5} className="px-4 pt-1 pb-4">
+                              <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950 shadow-sm">
+                                <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2">
+                                  <div className="flex items-center gap-2 font-mono text-[11px] text-slate-400">
+                                    <span className="text-slate-200">
+                                      {item.name}
+                                    </span>
+                                    <span>·</span>
+                                    <span>{item.eventId}</span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void handleCopyJson(
+                                        item.eventId,
+                                        item.properties,
+                                      )
+                                    }
+                                    className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2.5 py-1 font-mono text-[11px] text-slate-300 transition hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                                  >
+                                    {isCopied ? (
+                                      <>
+                                        <Check
+                                          className="h-3.5 w-3.5 text-emerald-400"
+                                          strokeWidth={1.75}
+                                          aria-hidden="true"
+                                        />
+                                        <span>Copied</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Copy
+                                          className="h-3.5 w-3.5"
+                                          strokeWidth={1.75}
+                                          aria-hidden="true"
+                                        />
+                                        <span>Copy JSON</span>
+                                      </>
+                                    )}
+                                  </button>
+                                </div>
+                                <pre className="max-h-72 overflow-x-auto p-4 font-mono text-xs leading-relaxed text-slate-100">
+                                  {JSON.stringify(
+                                    item.properties ?? {},
+                                    null,
+                                    2,
+                                  )}
+                                </pre>
+                              </div>
+                            </td>
+                          </tr>
+                        ) : null}
+                      </Fragment>
                     );
                   })}
                 </tbody>
@@ -568,11 +929,79 @@ export function AdminEventsView() {
               total={eventsData.total}
               totalPages={eventsData.totalPages}
               itemLabel={eventsData.total === 1 ? 'event' : 'events'}
+              pageSizeOptions={PAGE_SIZE_OPTIONS}
               onPageChange={(nextPage) => setPage(nextPage)}
+              onPageSizeChange={(nextLimit) => {
+                setLimit(nextLimit);
+                setPage(1);
+              }}
             />
           </div>
         ) : null}
       </div>
+
+      <footer
+        aria-label="Telemetry pipeline summary"
+        className="rounded-xl border border-slate-200/90 bg-slate-950 p-5 text-slate-100 shadow-2xs"
+      >
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-2 font-mono text-[11px] tracking-wider text-emerald-400 uppercase">
+              <Database
+                className="h-4 w-4 shrink-0"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>MongoDB 8.0 · Batch Telemetry Pipeline</span>
+            </div>
+            <p className="text-sm font-medium text-white">
+              {stats
+                ? `${stats.byName.length} of ${ALLOWED_EVENT_NAMES.length} tracked event schemas active in the last ${days} days`
+                : 'Idempotent client event ingestion'}
+            </p>
+            <p className="text-xs text-slate-400">
+              Events are batched via{' '}
+              <code className="font-mono text-slate-200">
+                POST /api/v1/events/batch
+              </code>{' '}
+              and deduplicated by{' '}
+              <code className="font-mono text-slate-200">eventId</code>.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 font-mono text-[11px] text-violet-200">
+              <span className="h-1.5 w-1.5 rounded-full bg-violet-400" />
+              auth_*
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 font-mono text-[11px] text-sky-200">
+              <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
+              task_*
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-mono text-[11px] text-emerald-200">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              comment_*
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-900 px-2.5 py-1 font-mono text-[11px] text-slate-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
+              page_view / search
+            </span>
+
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="ml-1 inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-800 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <ArrowUp
+                className="h-4 w-4 shrink-0"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>Top</span>
+            </button>
+          </div>
+        </div>
+      </footer>
     </section>
   );
 }

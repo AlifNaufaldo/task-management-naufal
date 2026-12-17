@@ -10,10 +10,12 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowRight,
+  ArrowUpDown,
   Calendar,
   CheckCircle2,
   CircleDashed,
   Clock,
+  ExternalLink,
   Kanban,
   LayoutList,
   ListTodo,
@@ -34,8 +36,8 @@ import {
 } from '@/components/tasks/task-badges';
 import {
   ActiveFilterChips,
+  AssigneeFilterSelect,
   MobileFilterDrawer,
-  TaskFilterFields,
   type TaskFilterState,
   TaskStatusTabs,
 } from '@/components/tasks/task-filters';
@@ -43,6 +45,8 @@ import {
   TaskFormModal,
   type TaskMutationPayload,
 } from '@/components/tasks/task-form-modal';
+import { CustomSelect } from '@/components/ui/custom-select';
+import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/pagination';
 import { StatusPillSelect } from '@/components/ui/status-pill-select';
 import { ApiError, apiFetch } from '@/lib/api-client';
@@ -76,33 +80,33 @@ const BOARD_COLUMNS: Array<{
   status: TaskStatus;
   title: string;
   Icon: typeof CircleDashed;
-  headerClasses: string;
+  dotClasses: string;
   iconClasses: string;
-  countClasses: string;
+  dropClasses: string;
 }> = [
   {
     status: 'TODO',
     title: 'To Do',
     Icon: CircleDashed,
-    headerClasses: 'border-slate-200/90 bg-slate-100/80 text-slate-900',
+    dotClasses: 'bg-slate-400',
     iconClasses: 'text-slate-600',
-    countClasses: 'bg-white text-slate-700 border-slate-200',
+    dropClasses: 'bg-slate-100/80 ring-inset ring-2 ring-slate-900/15',
   },
   {
     status: 'IN_PROGRESS',
     title: 'In Progress',
     Icon: Clock,
-    headerClasses: 'border-sky-200/90 bg-sky-50/90 text-sky-950',
+    dotClasses: 'bg-sky-500',
     iconClasses: 'text-sky-600',
-    countClasses: 'bg-white text-sky-900 border-sky-200',
+    dropClasses: 'bg-sky-50/70 ring-inset ring-2 ring-sky-500/30',
   },
   {
     status: 'DONE',
     title: 'Done',
     Icon: CheckCircle2,
-    headerClasses: 'border-emerald-200/90 bg-emerald-50/90 text-emerald-950',
+    dotClasses: 'bg-emerald-500',
     iconClasses: 'text-emerald-600',
-    countClasses: 'bg-white text-emerald-900 border-emerald-200',
+    dropClasses: 'bg-emerald-50/70 ring-inset ring-2 ring-emerald-500/30',
   },
 ];
 
@@ -248,7 +252,7 @@ function ListTaskCard({
           >
             <span>View details</span>
             <ArrowRight
-              className="h-3.5 w-3.5"
+              className="h-4 w-4 shrink-0"
               strokeWidth={1.75}
               aria-hidden="true"
             />
@@ -263,63 +267,121 @@ function BoardTaskCard({
   task,
   user,
   isUpdating,
+  isDragging,
+  onDragStart,
+  onDragEnd,
+  onOpenPreview,
   onQuickStatusChange,
 }: {
   task: TaskItem;
   user: AuthUser;
   isUpdating: boolean;
+  isDragging: boolean;
+  onDragStart: (event: React.DragEvent<HTMLLIElement>) => void;
+  onDragEnd: () => void;
+  onOpenPreview: () => void;
   onQuickStatusChange: (nextStatus: TaskStatus) => void;
 }) {
   const statusEditable = canUpdateTaskStatus(user, task);
+  const canDrag = statusEditable && !isUpdating;
+  const overdue = isTaskOverdue(task.dueDate, task.status);
 
   return (
     <li
       style={{ viewTransitionName: `task-${task.id}` }}
-      className="relative flex flex-col justify-between gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs transition hover:border-slate-300 focus-within:z-20"
+      draggable={canDrag}
+      onDragStart={canDrag ? onDragStart : undefined}
+      onDragEnd={onDragEnd}
+      onClick={onOpenPreview}
+      className={`group relative flex cursor-pointer flex-col justify-between gap-3 rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs transition duration-150 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-sm motion-reduce:hover:translate-y-0 focus-within:z-20 ${
+        canDrag ? 'active:cursor-grabbing' : ''
+      } ${isDragging ? 'opacity-50 ring-2 ring-slate-900/20' : ''}`}
     >
       <div>
         <div className="flex items-center justify-between gap-2">
           <TaskPriorityBadge priority={task.priority} />
-          <Link
-            href={`/tasks/${task.id}`}
-            aria-label={`Open ${task.title}`}
-            className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
-          >
-            <span>Open</span>
-            <ArrowRight
-              className="h-3 w-3"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-          </Link>
+          {task._count.comments > 0 ? (
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 tabular-nums">
+              <MessageSquare
+                className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              {task._count.comments}
+            </span>
+          ) : null}
         </div>
 
-        <h3 className="mt-2 text-sm font-semibold tracking-tight text-slate-900">
-          <Link
-            href={`/tasks/${task.id}`}
-            className="hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+        <h3 className="mt-2.5 text-sm leading-snug font-semibold tracking-tight text-slate-950">
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpenPreview();
+            }}
+            className="text-left transition group-hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
           >
             {task.title}
-          </Link>
+          </button>
         </h3>
 
         {task.description ? (
-          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600">
+          <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-500">
             {task.description}
           </p>
         ) : null}
       </div>
 
-      <div className="space-y-2.5 border-t border-slate-100 pt-2.5">
-        <TaskMetadataRow task={task} />
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+        <div className="flex min-w-0 items-center gap-2 text-[11px] text-slate-600">
+          {task.assignee ? (
+            <span
+              title={task.assignee.name}
+              className="inline-flex items-center gap-1.5 truncate"
+            >
+              <span
+                aria-hidden="true"
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-800 font-mono text-[9px] font-semibold text-white"
+              >
+                {getInitials(task.assignee.name)}
+              </span>
+              <span className="max-w-24 truncate font-medium text-slate-700">
+                {task.assignee.name.split(' ')[0]}
+              </span>
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-slate-400">
+              <UserX
+                className="h-3.5 w-3.5 shrink-0"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>Unassigned</span>
+            </span>
+          )}
 
-        <div className="flex items-center justify-between gap-2">
+          {task.dueDate ? (
+            <span
+              className={`inline-flex items-center gap-1 font-medium tabular-nums ${
+                overdue ? 'text-rose-700' : 'text-slate-500'
+              }`}
+            >
+              <span>·</span>
+              <span>{formatShortDate(task.dueDate)}</span>
+            </span>
+          ) : null}
+        </div>
+
+        <div
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+        >
           {statusEditable ? (
             <StatusPillSelect
               id={`board-status-${task.id}`}
               value={task.status}
               disabled={isUpdating}
-              align="left"
+              align="right"
               ariaLabel={`Update status for ${task.title}`}
               onChange={onQuickStatusChange}
             />
@@ -343,7 +405,7 @@ export function TasksView() {
   const limit = Math.min(100, parsePositiveInt(searchParams.get('limit'), 10));
 
   const rawView = searchParams.get('view');
-  const viewMode: TasksViewMode = rawView === 'board' ? 'board' : 'list';
+  const viewMode: TasksViewMode = rawView === 'list' ? 'list' : 'board';
 
   const rawStatus = searchParams.get('status') ?? '';
   const status: TaskStatus | '' = VALID_STATUSES.has(rawStatus as TaskStatus)
@@ -366,6 +428,9 @@ export function TasksView() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
+  const [dragOverStatus, setDragOverStatus] = useState<TaskStatus | null>(null);
+  const [previewTaskId, setPreviewTaskId] = useState<string | null>(null);
 
   useEffect(() => {
     setSearchInput(urlQuery);
@@ -539,8 +604,8 @@ export function TasksView() {
     track('filter_applied', { filter: 'reset', value: 'all' });
     setSearchInput('');
     const next = new URLSearchParams();
-    if (viewMode === 'board') {
-      next.set('view', 'board');
+    if (viewMode === 'list') {
+      next.set('view', 'list');
     }
     if (limit !== 10) {
       next.set('limit', String(limit));
@@ -555,7 +620,7 @@ export function TasksView() {
     }
     withViewTransition(() => {
       updateUrlParams(
-        { view: nextMode === 'board' ? 'board' : null },
+        { view: nextMode === 'list' ? 'list' : null },
         false,
       );
     });
@@ -618,20 +683,20 @@ export function TasksView() {
           <div
             role="group"
             aria-label="Workspace layout view"
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white p-1 shadow-2xs"
+            className="inline-flex h-11 items-stretch gap-1 rounded-lg border border-slate-300 bg-slate-100/80 p-1 shadow-2xs"
           >
             <button
               type="button"
               aria-pressed={viewMode === 'list'}
               onClick={() => handleSwitchViewMode('list')}
-              className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${
                 viewMode === 'list'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                  ? 'bg-white font-semibold text-slate-900 shadow-2xs'
+                  : 'text-slate-600 hover:bg-white/60 hover:text-slate-900'
               }`}
             >
               <LayoutList
-                className="h-3.5 w-3.5"
+                className="h-4 w-4 shrink-0"
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
@@ -641,14 +706,14 @@ export function TasksView() {
               type="button"
               aria-pressed={viewMode === 'board'}
               onClick={() => handleSwitchViewMode('board')}
-              className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${
                 viewMode === 'board'
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                  ? 'bg-white font-semibold text-slate-900 shadow-2xs'
+                  : 'text-slate-600 hover:bg-white/60 hover:text-slate-900'
               }`}
             >
               <Kanban
-                className="h-3.5 w-3.5"
+                className="h-4 w-4 shrink-0"
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
@@ -659,70 +724,96 @@ export function TasksView() {
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-2xs transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 active:bg-slate-950"
+            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 text-sm font-medium text-white shadow-2xs transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 active:bg-slate-950"
           >
-            <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <Plus
+              className="h-4 w-4 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span>New task</span>
           </button>
         </div>
       </div>
 
-      <TaskStatusTabs
-        value={status}
-        onChange={(nextStatus) => handleFilterChange('status', nextStatus)}
-      />
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <TaskStatusTabs
+          value={status}
+          counts={tasksQuery.data?.statusCounts}
+          onChange={(nextStatus) => handleFilterChange('status', nextStatus)}
+        />
 
-      <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div className="flex-1">
-            <label
-              htmlFor="tasks-search"
-              className="block text-xs font-medium text-slate-700"
-            >
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative flex-1 sm:w-64 sm:flex-initial">
+            <label htmlFor="tasks-search" className="sr-only">
               Search tasks
             </label>
-            <div className="relative mt-1">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              <input
-                id="tasks-search"
-                type="search"
-                value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Search by title or description..."
-                className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pr-11 pl-10 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none sm:text-sm"
-              />
-              {searchInput ? (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => {
-                    setSearchInput('');
-                    updateUrlParams({ q: null }, true);
-                  }}
-                  className="absolute top-1/2 right-0 inline-flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-r-lg text-slate-500 transition hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-slate-900"
-                >
-                  <X
-                    className="h-4 w-4"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                </button>
-              ) : null}
-            </div>
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <input
+              id="tasks-search"
+              type="text"
+              enterKeyHint="search"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="Search tasks..."
+              className="block h-11 w-full rounded-lg border border-slate-300 bg-white pr-10 pl-9 text-base text-slate-900 shadow-2xs placeholder:text-slate-400 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none sm:text-sm"
+            />
+            {searchInput ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setSearchInput('');
+                  updateUrlParams({ q: null }, true);
+                }}
+                className="absolute top-1/2 right-0 inline-flex min-h-11 min-w-10 -translate-y-1/2 items-center justify-center rounded-r-lg text-slate-500 transition hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-slate-900"
+              >
+                <X
+                  className="h-4 w-4 shrink-0"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              </button>
+            ) : null}
+          </div>
+
+          <div className="hidden items-center gap-2 md:flex">
+            <AssigneeFilterSelect
+              value={assigneeId}
+              userOptions={userOptions}
+              onChange={(nextValue) =>
+                handleFilterChange('assigneeId', nextValue)
+              }
+            />
+
+            <CustomSelect
+              ariaLabel="Sort tasks by"
+              listboxLabel="Sort options"
+              value={sort}
+              onChange={(nextSort) => handleFilterChange('sort', nextSort)}
+              align="right"
+              className="w-40"
+              menuClassName="w-48"
+              icon={<ArrowUpDown className="h-4 w-4" strokeWidth={1.75} />}
+              options={TASK_SORT_OPTIONS.map((option) => ({
+                value: option.value,
+                label: option.label,
+              }))}
+            />
           </div>
 
           <div className="md:hidden">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 shadow-2xs transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
             >
               <SlidersHorizontal
-                className="h-4 w-4"
+                className="h-4 w-4 shrink-0"
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
@@ -734,17 +825,6 @@ export function TasksView() {
               ) : null}
             </button>
           </div>
-        </div>
-
-        <div className="mt-4 hidden border-t border-slate-100 pt-4 md:block">
-          <TaskFilterFields
-            idPrefix="desktop-filter"
-            filters={filterState}
-            userOptions={userOptions}
-            onChangeFilter={handleFilterChange}
-            onResetFilters={handleClearAllFilters}
-            hasActiveFilters={hasAnyFilterOrSearch}
-          />
         </div>
       </div>
 
@@ -870,7 +950,11 @@ export function TasksView() {
               onClick={() => setCreateOpen(true)}
               className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
             >
-              <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <Plus
+              className="h-4 w-4 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
               <span>Create task</span>
             </button>
           </div>
@@ -902,62 +986,139 @@ export function TasksView() {
               })}
             </ul>
           ) : (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <div className="grid grid-cols-1 divide-y divide-slate-200/80 overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-50/70 shadow-2xs lg:grid-cols-3 lg:divide-x lg:divide-y-0">
               {BOARD_COLUMNS.map((column) => {
                 const ColumnIcon = column.Icon;
                 const columnTasks = groupedBoardTasks[column.status];
+                const draggedTask = draggingTaskId
+                  ? tasksData.items.find((item) => item.id === draggingTaskId)
+                  : undefined;
+                const isDropTarget =
+                  dragOverStatus === column.status &&
+                  Boolean(draggedTask) &&
+                  draggedTask?.status !== column.status;
+
                 return (
                   <section
                     key={column.status}
                     aria-label={`${column.title} column`}
-                    className="flex flex-col rounded-xl border border-slate-200/90 bg-slate-100/50 p-3"
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = 'move';
+                      if (dragOverStatus !== column.status) {
+                        setDragOverStatus(column.status);
+                      }
+                    }}
+                    onDragLeave={(event) => {
+                      if (
+                        !event.currentTarget.contains(
+                          event.relatedTarget as Node,
+                        )
+                      ) {
+                        setDragOverStatus((prev) =>
+                          prev === column.status ? null : prev,
+                        );
+                      }
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      const droppedId =
+                        event.dataTransfer.getData('text/plain') ||
+                        draggingTaskId;
+                      setDragOverStatus(null);
+                      setDraggingTaskId(null);
+                      if (!droppedId) {
+                        return;
+                      }
+                      const task = tasksData.items.find(
+                        (item) => item.id === droppedId,
+                      );
+                      if (
+                        task &&
+                        task.status !== column.status &&
+                        canUpdateTaskStatus(user, task)
+                      ) {
+                        handleQuickStatusUpdate(
+                          task.id,
+                          task.status,
+                          column.status,
+                        );
+                      }
+                    }}
+                    className={`flex min-h-64 flex-col transition-colors ${
+                      isDropTarget ? column.dropClasses : ''
+                    }`}
                   >
-                    <div
-                      className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ${column.headerClasses}`}
-                    >
-                      <div className="flex items-center gap-2 text-xs font-semibold">
+                    <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 bg-white/80 px-4 py-3">
+                      <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-slate-900 uppercase">
+                        <span
+                          className={`h-2 w-2 rounded-full ${column.dotClasses}`}
+                          aria-hidden="true"
+                        />
                         <ColumnIcon
-                          className={`h-4 w-4 shrink-0 ${column.iconClasses}`}
+                          className={`h-3.5 w-3.5 shrink-0 ${column.iconClasses}`}
                           strokeWidth={1.75}
                           aria-hidden="true"
                         />
                         <span>{column.title}</span>
                       </div>
-                      <span
-                        className={`inline-flex min-w-6 items-center justify-center rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${column.countClasses}`}
-                      >
+                      <span className="font-mono text-xs font-semibold text-slate-500 tabular-nums">
                         {columnTasks.length}
                       </span>
                     </div>
 
-                    {columnTasks.length === 0 ? (
-                      <div className="mt-3 flex min-h-28 items-center justify-center rounded-lg border border-dashed border-slate-300/80 bg-white/60 p-4 text-center text-xs text-slate-500">
-                        No {column.title.toLowerCase()} tasks on this page
-                      </div>
-                    ) : (
-                      <ul className="mt-3 space-y-2.5">
-                        {columnTasks.map((task) => {
-                          const isUpdatingThis =
-                            quickStatusMutation.isPending &&
-                            quickStatusMutation.variables?.id === task.id;
-                          return (
-                            <BoardTaskCard
-                              key={task.id}
-                              task={task}
-                              user={user}
-                              isUpdating={isUpdatingThis}
-                              onQuickStatusChange={(nextStatus) =>
-                                handleQuickStatusUpdate(
-                                  task.id,
-                                  task.status,
-                                  nextStatus,
-                                )
-                              }
-                            />
-                          );
-                        })}
-                      </ul>
-                    )}
+                    <div className="flex-1 p-3.5">
+                      {columnTasks.length === 0 ? (
+                        <div
+                          className={`flex h-full min-h-32 items-center justify-center rounded-xl border border-dashed p-4 text-center text-xs transition ${
+                            isDropTarget
+                              ? 'border-slate-500 bg-white font-medium text-slate-900'
+                              : 'border-slate-300/70 bg-white/50 text-slate-400'
+                          }`}
+                        >
+                          {isDropTarget
+                            ? `Drop here to move to ${column.title}`
+                            : `No ${column.title.toLowerCase()} tasks`}
+                        </div>
+                      ) : (
+                        <ul className="space-y-3">
+                          {columnTasks.map((task) => {
+                            const isUpdatingThis =
+                              quickStatusMutation.isPending &&
+                              quickStatusMutation.variables?.id === task.id;
+                            return (
+                              <BoardTaskCard
+                                key={task.id}
+                                task={task}
+                                user={user}
+                                isUpdating={isUpdatingThis}
+                                isDragging={draggingTaskId === task.id}
+                                onDragStart={(event) => {
+                                  event.dataTransfer.setData(
+                                    'text/plain',
+                                    task.id,
+                                  );
+                                  event.dataTransfer.effectAllowed = 'move';
+                                  setDraggingTaskId(task.id);
+                                }}
+                                onDragEnd={() => {
+                                  setDraggingTaskId(null);
+                                  setDragOverStatus(null);
+                                }}
+                                onOpenPreview={() => setPreviewTaskId(task.id)}
+                                onQuickStatusChange={(nextStatus) =>
+                                  handleQuickStatusUpdate(
+                                    task.id,
+                                    task.status,
+                                    nextStatus,
+                                  )
+                                }
+                              />
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </div>
                   </section>
                 );
               })}
@@ -997,6 +1158,123 @@ export function TasksView() {
           await createTaskMutation.mutateAsync(payload);
         }}
       />
+
+      {(() => {
+        const previewTask = previewTaskId
+          ? tasksData?.items.find((item) => item.id === previewTaskId)
+          : undefined;
+        if (!previewTask) {
+          return null;
+        }
+        const canEditPreviewStatus = canUpdateTaskStatus(user, previewTask);
+        const isUpdatingPreview =
+          quickStatusMutation.isPending &&
+          quickStatusMutation.variables?.id === previewTask.id;
+        const previewOverdue = isTaskOverdue(
+          previewTask.dueDate,
+          previewTask.status,
+        );
+
+        return (
+          <Modal
+            open={true}
+            title={previewTask.title}
+            onClose={() => setPreviewTaskId(null)}
+          >
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center gap-2">
+                {canEditPreviewStatus ? (
+                  <StatusPillSelect
+                    id={`preview-status-${previewTask.id}`}
+                    value={previewTask.status}
+                    disabled={isUpdatingPreview}
+                    ariaLabel={`Update status for ${previewTask.title}`}
+                    onChange={(nextStatus) =>
+                      handleQuickStatusUpdate(
+                        previewTask.id,
+                        previewTask.status,
+                        nextStatus,
+                      )
+                    }
+                  />
+                ) : (
+                  <TaskStatusBadge status={previewTask.status} size="md" />
+                )}
+                <TaskPriorityBadge priority={previewTask.priority} size="md" />
+              </div>
+
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
+                <p className="text-xs font-medium text-slate-500">
+                  Description
+                </p>
+                {previewTask.description ? (
+                  <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
+                    {previewTask.description}
+                  </p>
+                ) : (
+                  <p className="mt-1.5 text-sm italic text-slate-400">
+                    No description provided.
+                  </p>
+                )}
+              </div>
+
+              <dl className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200/80 bg-white p-3.5 text-xs">
+                <div>
+                  <dt className="font-medium text-slate-500">Assignee</dt>
+                  <dd className="mt-1 font-medium text-slate-900">
+                    {previewTask.assignee?.name ?? 'Unassigned'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-slate-500">Due date</dt>
+                  <dd
+                    className={`mt-1 font-medium tabular-nums ${
+                      previewOverdue ? 'text-rose-700' : 'text-slate-900'
+                    }`}
+                  >
+                    {previewOverdue
+                      ? `Overdue · ${formatShortDate(previewTask.dueDate)}`
+                      : formatShortDate(previewTask.dueDate)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-slate-500">Created by</dt>
+                  <dd className="mt-1 font-medium text-slate-900">
+                    {previewTask.creator.name}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-slate-500">Comments</dt>
+                  <dd className="mt-1 font-medium text-slate-900 tabular-nums">
+                    {previewTask._count.comments}
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setPreviewTaskId(null)}
+                  className="inline-flex h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                >
+                  Close
+                </button>
+                <Link
+                  href={`/tasks/${previewTask.id}`}
+                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 text-sm font-medium text-white shadow-2xs transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                >
+                  <span>Open full page</span>
+                  <ExternalLink
+                    className="h-4 w-4 shrink-0"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </Link>
+              </div>
+            </div>
+          </Modal>
+        );
+      })()}
     </section>
   );
 }

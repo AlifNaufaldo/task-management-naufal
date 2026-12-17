@@ -46,12 +46,19 @@ export class TasksService {
       q: query.q,
     });
 
+    const summaryWhere = composeTaskListWhere({
+      user,
+      priority: query.priority,
+      assigneeId: query.assigneeId,
+      q: query.q,
+    });
+
     const skip = (page - 1) * limit;
     const orderBy: Prisma.TaskOrderByWithRelationInput = {
       [parsedSort.field]: parsedSort.direction,
     };
 
-    const [items, total] = await Promise.all([
+    const [items, total, groupedCounts] = await Promise.all([
       this.prisma.task.findMany({
         where,
         orderBy,
@@ -60,7 +67,24 @@ export class TasksService {
         select: TASK_HYDRATED_SELECT,
       }),
       this.prisma.task.count({ where }),
+      this.prisma.task.groupBy({
+        by: ['status'],
+        where: summaryWhere,
+        _count: { _all: true },
+      }),
     ]);
+
+    const statusCounts = {
+      all: 0,
+      TODO: 0,
+      IN_PROGRESS: 0,
+      DONE: 0,
+    };
+
+    for (const row of groupedCounts) {
+      statusCounts[row.status] = row._count._all;
+      statusCounts.all += row._count._all;
+    }
 
     return {
       items,
@@ -68,6 +92,7 @@ export class TasksService {
       limit,
       total,
       totalPages: Math.max(1, Math.ceil(total / limit)),
+      statusCounts,
     };
   }
 
