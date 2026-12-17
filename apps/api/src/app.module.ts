@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { CommentsModule } from './comments/comments.module.js';
 import { ensureProcessEnvLoaded, getEnv, validateEnv } from './config/env.js';
 import { DatabaseModule } from './database/database.module.js';
+import { EventsModule } from './events/events.module.js';
 import { HealthModule } from './health/health.module.js';
 import { TasksModule } from './tasks/tasks.module.js';
 import { UsersModule } from './users/users.module.js';
@@ -56,6 +57,7 @@ export class AppController {
     UsersModule,
     TasksModule,
     CommentsModule,
+    EventsModule,
     HealthModule,
   ],
   controllers: [AppController],
