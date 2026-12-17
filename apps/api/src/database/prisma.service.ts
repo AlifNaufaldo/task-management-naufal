@@ -1,4 +1,9 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import pg from 'pg';
 import { ensureProcessEnvLoaded } from '../config/env.js';
@@ -8,6 +13,7 @@ ensureProcessEnvLoaded();
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(PrismaService.name);
   private readonly pool: pg.Pool;
 
   constructor() {
@@ -26,11 +32,20 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       try {
         await this.$connect();
+        if (attempt > 1) {
+          this.logger.log(`PostgreSQL connected after ${attempt} attempts.`);
+        }
         return;
       } catch (error) {
         if (attempt === maxAttempts) {
+          this.logger.error(
+            `PostgreSQL connection failed after ${maxAttempts} attempts.`,
+          );
           throw error;
         }
+        this.logger.warn(
+          `Waiting for PostgreSQL readiness (attempt ${attempt}/${maxAttempts}), retrying in ${retryDelayMs}ms...`,
+        );
         await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
       }
     }
