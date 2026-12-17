@@ -63,6 +63,7 @@ export function ProtectedHeader() {
               <Link
                 href="/admin/events"
                 aria-current={isAdminActive ? 'page' : undefined}
+                aria-label="Event Analytics"
                 className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 sm:px-3 sm:text-sm ${
                   isAdminActive
                     ? 'bg-slate-900 text-white'
@@ -74,7 +75,9 @@ export function ProtectedHeader() {
                   strokeWidth={1.75}
                   aria-hidden="true"
                 />
-                <span className="sm:hidden">Analytics</span>
+                <span className="hidden min-[380px]:inline sm:hidden">
+                  Analytics
+                </span>
                 <span className="hidden sm:inline">Event Analytics</span>
               </Link>
             ) : null}

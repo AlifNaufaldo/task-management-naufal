@@ -127,7 +127,10 @@ export function StatusPillSelect({
   );
 
   return (
-    <div ref={containerRef} className="relative inline-block text-left">
+    <div
+      ref={containerRef}
+      className={`relative inline-block text-left ${open ? 'z-30' : ''}`}
+    >
       <button
         ref={triggerRef}
         id={id}

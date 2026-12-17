@@ -199,7 +199,7 @@ function ListTaskCard({
   return (
     <li
       style={{ viewTransitionName: `task-${task.id}` }}
-      className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs transition hover:border-slate-300"
+      className="relative rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs transition hover:border-slate-300 focus-within:z-20"
     >
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
         <div className="min-w-0 flex-1">
@@ -275,7 +275,7 @@ function BoardTaskCard({
   return (
     <li
       style={{ viewTransitionName: `task-${task.id}` }}
-      className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs transition hover:border-slate-300"
+      className="relative flex flex-col justify-between gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs transition hover:border-slate-300 focus-within:z-20"
     >
       <div>
         <div className="flex items-center justify-between gap-2">

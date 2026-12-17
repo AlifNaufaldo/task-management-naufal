@@ -97,7 +97,7 @@ export function Pagination({
               onChange={(event) =>
                 onPageSizeChange(Number.parseInt(event.target.value, 10))
               }
-              className="py-1.5 text-xs font-medium tabular-nums"
+              className="py-1.5 font-medium tabular-nums sm:text-xs"
             >
               {resolvedPageSizes.map((size) => (
                 <option key={size} value={size}>
