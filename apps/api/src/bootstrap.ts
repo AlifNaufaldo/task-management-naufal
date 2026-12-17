@@ -19,12 +19,20 @@ export function configureApp(app: INestApplication): void {
   app.use(helmet());
 
   const allowedOrigins = env.CORS_ORIGIN.split(',')
-    .map((origin) => origin.trim())
-    .filter((origin) => origin.length > 0);
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter((origin) => origin.length > 0 && origin !== '*');
+
+  if (allowedOrigins.length === 0) {
+    throw new Error(
+      'CORS_ORIGIN must specify at least one explicit origin (wildcards are not permitted with credentials)',
+    );
+  }
 
   app.enableCors({
     origin: allowedOrigins,
     credentials: true,
+    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   });
 
   app.setGlobalPrefix('api/v1');
@@ -40,32 +48,34 @@ export function configureApp(app: INestApplication): void {
   app.useGlobalFilters(new HttpExceptionFilter());
   app.useGlobalInterceptors(new RequestLoggingInterceptor());
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('Task Management Platform API')
-    .setDescription('REST API for tasks, comments, cookie authentication, and event analytics')
-    .setVersion('1.0.0')
-    .addCookieAuth(
-      'access_token',
-      {
-        type: 'apiKey',
-        in: 'cookie',
-        name: 'access_token',
-        description: 'HttpOnly JWT access token cookie',
-      },
-      'access_token',
-    )
-    .addCookieAuth(
-      'refresh_token',
-      {
-        type: 'apiKey',
-        in: 'cookie',
-        name: 'refresh_token',
-        description: 'HttpOnly rotating refresh token cookie',
-      },
-      'refresh_token',
-    )
-    .build();
+  if (env.NODE_ENV !== 'production') {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('Task Management Platform API')
+      .setDescription('REST API for tasks, comments, cookie authentication, and event analytics')
+      .setVersion('1.0.0')
+      .addCookieAuth(
+        'access_token',
+        {
+          type: 'apiKey',
+          in: 'cookie',
+          name: 'access_token',
+          description: 'HttpOnly JWT access token cookie',
+        },
+        'access_token',
+      )
+      .addCookieAuth(
+        'refresh_token',
+        {
+          type: 'apiKey',
+          in: 'cookie',
+          name: 'refresh_token',
+          description: 'HttpOnly rotating refresh token cookie',
+        },
+        'refresh_token',
+      )
+      .build();
 
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('docs', app, document);
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('docs', app, document);
+  }
 }

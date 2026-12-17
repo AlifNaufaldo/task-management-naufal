@@ -10,6 +10,7 @@
   },
   "scripts": {
     "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev --workspace=apps/api\" \"npm run dev --workspace=apps/web\"",
+    "setup": "npm run db:up && npm run db:migrate && npm run db:seed",
     "build": "npm run build --workspaces",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
