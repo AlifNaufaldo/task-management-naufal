@@ -2,15 +2,28 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import {
+  Loader2,
+  MessageSquare,
+  Pencil,
+  Send,
+  Trash2,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
+import { Pagination } from '@/components/ui/pagination';
 import { ApiError, apiFetch } from '@/lib/api-client';
-import { canMutateComment, formatDateTime } from '@/lib/task-helpers';
+import {
+  canMutateComment,
+  formatDateTime,
+  getInitials,
+} from '@/lib/task-helpers';
 import { track } from '@/lib/tracker';
 import type { PaginatedResponse, TaskComment } from '@/lib/types';
 import { useCurrentUser } from '@/providers/auth-provider';
@@ -49,6 +62,7 @@ export function TaskCommentsSection({
       apiFetch<PaginatedResponse<TaskComment>>(
         `/tasks/${taskId}/comments?page=${page}&limit=${limit}`,
       ),
+    placeholderData: keepPreviousData,
   });
 
   const {
@@ -148,15 +162,22 @@ export function TaskCommentsSection({
   return (
     <section
       aria-labelledby="task-comments-heading"
-      className="rounded-lg border border-slate-200 bg-white p-5 sm:p-6"
+      className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6"
     >
       <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-3">
-        <h2
-          id="task-comments-heading"
-          className="text-base font-semibold tracking-tight text-slate-900"
-        >
-          Comments {commentsData ? `(${commentsData.total})` : ''}
-        </h2>
+        <div className="flex items-center gap-2">
+          <MessageSquare
+            className="h-4 w-4 text-slate-600"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <h2
+            id="task-comments-heading"
+            className="text-base font-semibold tracking-tight text-slate-900 tabular-nums"
+          >
+            Comments {commentsData ? `(${commentsData.total})` : ''}
+          </h2>
+        </div>
       </div>
 
       {commentsQuery.isLoading ? (
@@ -165,7 +186,7 @@ export function TaskCommentsSection({
           {[0, 1].map((idx) => (
             <div
               key={idx}
-              className="rounded-md border border-slate-100 bg-slate-50 p-3"
+              className="rounded-lg border border-slate-100 bg-slate-50 p-3"
             >
               <div className="h-4 w-32 rounded bg-slate-200" />
               <div className="mt-2 h-4 w-3/4 rounded bg-slate-200" />
@@ -175,7 +196,7 @@ export function TaskCommentsSection({
       ) : commentsQuery.isError ? (
         <div
           role="alert"
-          className="mt-4 rounded-md border border-red-300 bg-red-50 p-4"
+          className="mt-4 rounded-lg border border-red-300 bg-red-50 p-4"
         >
           <p className="text-sm text-red-800">
             {commentsQuery.error instanceof ApiError
@@ -185,19 +206,23 @@ export function TaskCommentsSection({
           <button
             type="button"
             onClick={() => void commentsQuery.refetch()}
-            className="mt-2 inline-flex min-h-11 items-center rounded-md border border-red-400 bg-white px-3 py-1.5 text-xs font-medium text-red-900 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-900"
+            className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-red-400 bg-white px-3.5 py-1.5 text-xs font-medium text-red-900 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-900"
           >
             Retry loading comments
           </button>
         </div>
       ) : commentsData && commentsData.items.length === 0 ? (
-        <div className="mt-4 rounded-md border border-slate-200 bg-slate-50 p-4">
+        <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
           <p className="text-sm text-slate-700">
             No comments on this task yet. Share progress or ask a question below.
           </p>
         </div>
       ) : commentsData ? (
-        <div className="mt-4 space-y-3">
+        <div
+          className={`mt-4 space-y-4 transition-opacity ${
+            commentsQuery.isPlaceholderData ? 'opacity-70' : 'opacity-100'
+          }`}
+        >
           <ul className="space-y-3">
             {commentsData.items.map((comment) => {
               const editable = canMutateComment(user, comment.authorId);
@@ -207,21 +232,29 @@ export function TaskCommentsSection({
               return (
                 <li
                   key={comment.id}
-                  className="rounded-md border border-slate-200 bg-slate-50 p-3.5"
+                  className="rounded-xl border border-slate-200/90 bg-slate-50/80 p-3.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                      <span
+                        aria-hidden="true"
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-900 font-mono text-[10px] font-semibold text-white"
+                      >
+                        {getInitials(comment.author.name)}
+                      </span>
                       <span className="font-semibold text-slate-900">
                         {comment.author.name}
                       </span>
-                      <span>{formatDateTime(comment.createdAt)}</span>
+                      <span className="tabular-nums">
+                        {formatDateTime(comment.createdAt)}
+                      </span>
                       {wasEdited ? (
                         <span className="text-slate-500">(edited)</span>
                       ) : null}
                     </div>
 
                     {editable && !isEditing ? (
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => {
@@ -229,17 +262,27 @@ export function TaskCommentsSection({
                             setEditDraft(comment.body);
                             setEditError(null);
                           }}
-                          className="inline-flex min-h-9 items-center rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
                         >
-                          Edit
+                          <Pencil
+                            className="h-3.5 w-3.5"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                          <span>Edit</span>
                         </button>
                         <button
                           type="button"
                           disabled={deleteCommentMutation.isPending}
                           onClick={() => deleteCommentMutation.mutate(comment.id)}
-                          className="inline-flex min-h-9 items-center rounded border border-red-300 bg-white px-2.5 py-1 text-xs font-medium text-red-700 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-900 disabled:opacity-50"
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-900 disabled:opacity-50"
                         >
-                          Delete
+                          <Trash2
+                            className="h-3.5 w-3.5"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                          <span>Delete</span>
                         </button>
                       </div>
                     ) : null}
@@ -258,7 +301,7 @@ export function TaskCommentsSection({
                         rows={3}
                         value={editDraft}
                         onChange={(event) => setEditDraft(event.target.value)}
-                        className="block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+                        className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none sm:text-sm"
                       />
                       {editError ? (
                         <p className="text-xs text-red-700">{editError}</p>
@@ -271,7 +314,7 @@ export function TaskCommentsSection({
                             setEditDraft('');
                             setEditError(null);
                           }}
-                          className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                          className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
                         >
                           Cancel
                         </button>
@@ -279,7 +322,7 @@ export function TaskCommentsSection({
                           type="button"
                           disabled={updateCommentMutation.isPending}
                           onClick={() => void handleSaveEdit(comment.id)}
-                          className="inline-flex min-h-11 items-center rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 disabled:bg-slate-400"
+                          className="inline-flex min-h-11 items-center rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 disabled:bg-slate-400"
                         >
                           {updateCommentMutation.isPending
                             ? 'Saving...'
@@ -288,7 +331,7 @@ export function TaskCommentsSection({
                       </div>
                     </div>
                   ) : (
-                    <p className="mt-2 whitespace-pre-wrap text-sm text-slate-800">
+                    <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap text-slate-800">
                       {comment.body}
                     </p>
                   )}
@@ -298,31 +341,15 @@ export function TaskCommentsSection({
           </ul>
 
           {commentsData.totalPages > 1 ? (
-            <div className="flex items-center justify-between border-t border-slate-200 pt-3 text-xs text-slate-600">
-              <span>
-                Page {commentsData.page} of {commentsData.totalPages}
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={commentsData.page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:text-slate-400"
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  disabled={commentsData.page >= commentsData.totalPages}
-                  onClick={() =>
-                    setPage((p) => Math.min(commentsData.totalPages, p + 1))
-                  }
-                  className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:text-slate-400"
-                >
-                  Next
-                </button>
-              </div>
-            </div>
+            <Pagination
+              ariaLabel="Task comments pagination"
+              page={commentsData.page}
+              limit={commentsData.limit}
+              total={commentsData.total}
+              totalPages={commentsData.totalPages}
+              itemLabel={commentsData.total === 1 ? 'comment' : 'comments'}
+              onPageChange={(nextPage) => setPage(nextPage)}
+            />
           ) : null}
         </div>
       ) : null}
@@ -345,7 +372,7 @@ export function TaskCommentsSection({
           aria-invalid={Boolean(errors.body)}
           aria-describedby={errors.body ? 'new-comment-error' : undefined}
           {...register('body')}
-          className="mt-1.5 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+          className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none sm:text-sm"
         />
         {errors.body ? (
           <p id="new-comment-error" className="mt-1.5 text-xs text-red-700">
@@ -361,11 +388,27 @@ export function TaskCommentsSection({
           <button
             type="submit"
             disabled={isSubmitting || createCommentMutation.isPending}
-            className="inline-flex min-h-11 items-center justify-center rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 disabled:bg-slate-400"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 disabled:bg-slate-400"
           >
-            {isSubmitting || createCommentMutation.isPending
-              ? 'Posting...'
-              : 'Post comment'}
+            {isSubmitting || createCommentMutation.isPending ? (
+              <>
+                <Loader2
+                  className="h-4 w-4 animate-spin"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>Posting...</span>
+              </>
+            ) : (
+              <>
+                <Send
+                  className="h-4 w-4"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>Post comment</span>
+              </>
+            )}
           </button>
         </div>
       </form>

@@ -53,15 +53,21 @@ export default async function ProtectedLayout({
 
   return (
     <AuthProvider initialUser={user}>
-      <div className="flex min-h-screen flex-col bg-slate-50">
+      <div className="flex min-h-dvh flex-col bg-[var(--surface-canvas)]">
         <ProtectedHeader />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-20 focus:outline-none sm:px-6 sm:py-8 sm:pb-24"
+        >
           {children}
         </main>
-        <footer className="border-t border-slate-200 bg-white">
-          <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 text-xs text-slate-600 sm:px-6">
-            <span>Task Management Platform</span>
-            <span>Signed in as {user.email}</span>
+        <footer className="border-t border-slate-200/80 bg-white pb-16 sm:pb-4">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-slate-600 sm:px-6 sm:pl-44">
+            <span className="font-medium text-slate-700">
+              Task Management Platform
+            </span>
+            <span className="truncate">Signed in as {user.email}</span>
           </div>
         </footer>
       </div>

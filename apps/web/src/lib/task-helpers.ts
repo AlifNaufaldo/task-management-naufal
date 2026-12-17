@@ -21,6 +21,66 @@ export const TASK_SORT_OPTIONS: Array<{ value: string; label: string }> = [
   { value: 'title:asc', label: 'Title' },
 ];
 
+export const STATUS_LABELS: Record<TaskStatus, string> = {
+  TODO: 'To Do',
+  IN_PROGRESS: 'In Progress',
+  DONE: 'Done',
+};
+
+export const PRIORITY_LABELS: Record<TaskPriority, string> = {
+  LOW: 'Low',
+  MEDIUM: 'Medium',
+  HIGH: 'High',
+};
+
+export function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) {
+    return '?';
+  }
+  if (parts.length === 1) {
+    return parts[0]!.slice(0, 2).toUpperCase();
+  }
+  return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
+}
+
+export function isTaskOverdue(
+  dueDate: string | null,
+  status: TaskStatus,
+  now: Date = new Date(),
+): boolean {
+  if (!dueDate || status === 'DONE') {
+    return false;
+  }
+  const parsed = new Date(dueDate);
+  if (Number.isNaN(parsed.getTime())) {
+    return false;
+  }
+  return parsed.getTime() < now.getTime();
+}
+
+export function withViewTransition(callback: () => void): void {
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    callback();
+    return;
+  }
+
+  const prefersReducedMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const docWithTransition = document as Document & {
+    startViewTransition?: (cb: () => void) => unknown;
+  };
+
+  if (!prefersReducedMotion && typeof docWithTransition.startViewTransition === 'function') {
+    docWithTransition.startViewTransition(callback);
+    return;
+  }
+
+  callback();
+}
+
 export function canUpdateTaskStatus(
   user: AuthUser,
   task: Pick<TaskItem, 'creatorId' | 'assigneeId'>,

@@ -5,6 +5,16 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowLeft,
+  Calendar,
+  Clock,
+  Pencil,
+  Trash2,
+  UserX,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -18,13 +28,16 @@ import {
   type TaskMutationPayload,
 } from '@/components/tasks/task-form-modal';
 import { Modal } from '@/components/ui/modal';
+import { StatusPillSelect } from '@/components/ui/status-pill-select';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import {
   canEditOrDeleteTask,
   canUpdateTaskStatus,
   formatDateTime,
   formatShortDate,
-  TASK_STATUS_OPTIONS,
+  getInitials,
+  isTaskOverdue,
+  withViewTransition,
 } from '@/lib/task-helpers';
 import { track } from '@/lib/tracker';
 import type { TaskItem, TaskStatus, UserOption } from '@/lib/types';
@@ -138,7 +151,7 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
     return (
       <div
         role="status"
-        className="space-y-4 rounded-lg border border-slate-200 bg-white p-6"
+        className="space-y-4 rounded-xl border border-slate-200 bg-white p-6"
       >
         <p className="text-xs font-medium text-slate-600">
           Loading task details...
@@ -158,15 +171,22 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
     return (
       <div
         role="alert"
-        className="rounded-lg border border-red-300 bg-red-50 p-6"
+        className="rounded-xl border border-red-300 bg-red-50 p-6"
       >
-        <h1 className="text-lg font-semibold text-red-900">
-          {isForbidden
-            ? 'Access restricted'
-            : isNotFound
-              ? 'Task not found'
-              : 'Unable to load task'}
-        </h1>
+        <div className="flex items-center gap-2">
+          <AlertCircle
+            className="h-5 w-5 text-red-800"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <h1 className="text-lg font-semibold text-red-900">
+            {isForbidden
+              ? 'Access restricted'
+              : isNotFound
+                ? 'Task not found'
+                : 'Unable to load task'}
+          </h1>
+        </div>
         <p className="mt-1.5 text-sm text-red-800">
           {err instanceof ApiError
             ? err.message
@@ -175,15 +195,16 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <Link
             href="/tasks"
-            className="inline-flex min-h-11 items-center justify-center rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
           >
-            Back to tasks
+            <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>Back to tasks</span>
           </Link>
           {!isForbidden && !isNotFound ? (
             <button
               type="button"
               onClick={() => void taskQuery.refetch()}
-              className="inline-flex min-h-11 items-center justify-center rounded-md border border-red-400 bg-white px-4 py-2 text-sm font-medium text-red-900 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-900"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-red-400 bg-white px-4 py-2 text-sm font-medium text-red-900 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-900"
             >
               Retry
             </button>
@@ -196,15 +217,17 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
   const task = taskQuery.data;
   const allowFullEdit = canEditOrDeleteTask(user, task);
   const allowStatusEdit = canUpdateTaskStatus(user, task);
+  const overdue = isTaskOverdue(task.dueDate, task.status);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/tasks"
-          className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
         >
-          Back to tasks
+          <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          <span>Back to tasks</span>
         </Link>
 
         {allowFullEdit ? (
@@ -212,16 +235,18 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
             <button
               type="button"
               onClick={() => setEditOpen(true)}
-              className="inline-flex min-h-11 items-center justify-center rounded-md border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-800 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-800 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
             >
-              Edit task
+              <Pencil className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Edit task</span>
             </button>
             <button
               type="button"
               onClick={() => setDeleteOpen(true)}
-              className="inline-flex min-h-11 items-center justify-center rounded-md border border-red-300 bg-white px-3.5 py-1.5 text-sm font-medium text-red-700 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-900"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-red-300 bg-white px-3.5 py-1.5 text-sm font-medium text-red-700 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-900"
             >
-              Delete task
+              <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Delete task</span>
             </button>
           </div>
         ) : null}
@@ -230,18 +255,20 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
       {actionError ? (
         <div
           role="alert"
-          className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800"
+          className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800"
         >
           {actionError}
         </div>
       ) : null}
 
-      <article className="rounded-lg border border-slate-200 bg-white p-5 sm:p-6">
+      <article className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6">
         <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-start">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <TaskPriorityBadge priority={task.priority} />
-              <TaskStatusBadge status={task.status} />
+              {!allowStatusEdit ? (
+                <TaskStatusBadge status={task.status} />
+              ) : null}
             </div>
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
               {task.title}
@@ -250,44 +277,37 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
 
           {allowStatusEdit ? (
             <div className="shrink-0">
-              <label
-                htmlFor="detail-task-status"
-                className="block text-xs font-medium text-slate-700"
-              >
+              <span className="mb-1 block text-xs font-medium text-slate-600 sm:text-right">
                 Status
-              </label>
-              <select
+              </span>
+              <StatusPillSelect
                 id="detail-task-status"
                 value={task.status}
                 disabled={statusMutation.isPending}
-                onChange={(event) =>
-                  statusMutation.mutate({
-                    previousStatus: task.status,
-                    nextStatus: event.target.value as TaskStatus,
-                  })
+                ariaLabel={`Update status for ${task.title}`}
+                onChange={(nextStatus) =>
+                  withViewTransition(() =>
+                    statusMutation.mutate({
+                      previousStatus: task.status,
+                      nextStatus,
+                    }),
+                  )
                 }
-                className="mt-1 block min-h-11 rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 disabled:opacity-60"
-              >
-                {TASK_STATUS_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label} ({opt.value})
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           ) : null}
         </div>
 
         <div className="mt-5">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <h2 className="text-xs font-semibold tracking-wider text-slate-600 uppercase">
             Description
           </h2>
           {task.description ? (
-            <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
+            <p className="mt-2 max-w-prose text-sm leading-relaxed whitespace-pre-wrap text-slate-800">
               {task.description}
             </p>
           ) : (
-            <p className="mt-2 text-sm italic text-slate-500">
+            <p className="mt-2 text-sm text-slate-500 italic">
               No description provided for this task.
             </p>
           )}
@@ -296,31 +316,82 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
         <dl className="mt-6 grid grid-cols-1 gap-4 border-t border-slate-200 pt-5 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <dt className="text-xs font-medium text-slate-500">Assignee</dt>
-            <dd className="mt-1 font-medium text-slate-900">
-              {task.assignee ? task.assignee.name : 'Unassigned'}
+            <dd className="mt-1.5 flex items-center gap-2 font-medium text-slate-900">
+              {task.assignee ? (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-900 font-mono text-[10px] font-semibold text-white"
+                  >
+                    {getInitials(task.assignee.name)}
+                  </span>
+                  <span className="truncate">{task.assignee.name}</span>
+                </>
+              ) : (
+                <>
+                  <UserX
+                    className="h-4 w-4 shrink-0 text-slate-400"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span className="text-slate-500">Unassigned</span>
+                </>
+              )}
             </dd>
           </div>
+
           <div>
             <dt className="text-xs font-medium text-slate-500">Created by</dt>
-            <dd className="mt-1 font-medium text-slate-900">
-              {task.creator.name}
+            <dd className="mt-1.5 flex items-center gap-2 font-medium text-slate-900">
+              <span
+                aria-hidden="true"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-200 font-mono text-[10px] font-semibold text-slate-800"
+              >
+                {getInitials(task.creator.name)}
+              </span>
+              <span className="truncate">{task.creator.name}</span>
             </dd>
           </div>
+
           <div>
             <dt className="text-xs font-medium text-slate-500">Due date</dt>
-            <dd className="mt-1 font-medium text-slate-900">
-              {formatShortDate(task.dueDate)}
+            <dd className="mt-1.5 font-medium tabular-nums">
+              {overdue ? (
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-rose-300 bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-900">
+                  <AlertTriangle
+                    className="h-3.5 w-3.5 shrink-0 text-rose-700"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span>Overdue · {formatShortDate(task.dueDate)}</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-slate-900">
+                  <Calendar
+                    className="h-4 w-4 shrink-0 text-slate-400"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span>{formatShortDate(task.dueDate)}</span>
+                </span>
+              )}
             </dd>
           </div>
+
           <div>
             <dt className="text-xs font-medium text-slate-500">Last updated</dt>
-            <dd className="mt-1 font-medium text-slate-900">
-              {formatDateTime(task.updatedAt)}
+            <dd className="mt-1.5 inline-flex items-center gap-1.5 font-medium text-slate-900 tabular-nums">
+              <Clock
+                className="h-4 w-4 shrink-0 text-slate-400"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span>{formatDateTime(task.updatedAt)}</span>
             </dd>
           </div>
         </dl>
 
-        <p className="mt-3 text-xs text-slate-500">
+        <p className="mt-4 text-xs text-slate-500 tabular-nums">
           Created {formatDateTime(task.createdAt)}
         </p>
       </article>
@@ -350,7 +421,7 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
             description="Deleting a task permanently removes it and all associated comments."
           >
             <div className="space-y-4">
-              <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800">
                 <strong className="font-semibold text-slate-900">
                   {task.title}
                 </strong>
@@ -360,7 +431,7 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
                   type="button"
                   onClick={() => setDeleteOpen(false)}
                   disabled={deleteMutation.isPending}
-                  className="inline-flex min-h-11 items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                  className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
                 >
                   Cancel
                 </button>
@@ -368,11 +439,18 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
                   type="button"
                   disabled={deleteMutation.isPending}
                   onClick={() => deleteMutation.mutate()}
-                  className="inline-flex min-h-11 items-center justify-center rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-900 disabled:bg-red-400"
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-900 disabled:bg-red-400"
                 >
-                  {deleteMutation.isPending
-                    ? 'Deleting...'
-                    : 'Confirm delete'}
+                  <Trash2
+                    className="h-4 w-4"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {deleteMutation.isPending
+                      ? 'Deleting...'
+                      : 'Confirm delete'}
+                  </span>
                 </button>
               </div>
             </div>

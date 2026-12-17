@@ -1,6 +1,41 @@
 @import "tailwindcss";
 
+:root {
+  --surface-canvas: oklch(98.2% 0.004 255);
+  --surface-elevated: oklch(99.7% 0.002 255);
+  --surface-subtle: oklch(96.4% 0.006 255);
+  --ink-primary: oklch(18% 0.015 260);
+  --ink-muted: oklch(46% 0.014 260);
+  --line-subtle: oklch(89% 0.008 260);
+  --line-strong: oklch(80% 0.012 260);
+  --dur-fast: 160ms;
+  --dur-base: 260ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@theme inline {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
 @layer base {
+  body {
+    background-color: var(--surface-canvas);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    font-optical-sizing: auto;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
   a[href],
   button:not(:disabled),
   summary,
@@ -10,8 +45,10 @@
   input[type='radio']:not(:disabled),
   [role='button']:not([aria-disabled='true']),
   [role='tab']:not([aria-disabled='true']),
+  [role='option']:not([aria-disabled='true']),
   [role='switch']:not([aria-disabled='true']) {
     cursor: pointer;
+    touch-action: manipulation;
   }
 
   button:disabled,
@@ -23,7 +60,24 @@
   }
 }
 
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-base);
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-group(*) {
+  animation-duration: var(--dur-base);
+  animation-timing-function: var(--ease-out);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
   *,
   *::before,
   *::after {

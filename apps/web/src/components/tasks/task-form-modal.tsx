@@ -1,10 +1,12 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Check, Loader2, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Modal } from '@/components/ui/modal';
+import { SelectField } from '@/components/ui/select-field';
 import { ApiError } from '@/lib/api-client';
 import {
   fromDateInputValue,
@@ -12,7 +14,12 @@ import {
   TASK_STATUS_OPTIONS,
   toDateInputValue,
 } from '@/lib/task-helpers';
-import type { TaskItem, TaskPriority, TaskStatus, UserOption } from '@/lib/types';
+import type {
+  TaskItem,
+  TaskPriority,
+  TaskStatus,
+  UserOption,
+} from '@/lib/types';
 
 export const taskFormSchema = z.object({
   title: z
@@ -125,7 +132,7 @@ export function TaskFormModal({
       {serverError ? (
         <div
           role="alert"
-          className="mb-4 rounded-md border border-red-300 bg-red-50 px-3.5 py-2.5 text-sm text-red-800"
+          className="mb-4 rounded-lg border border-red-300 bg-red-50 px-3.5 py-2.5 text-sm text-red-800"
         >
           {serverError}
         </div>
@@ -152,7 +159,7 @@ export function TaskFormModal({
               errors.title ? `${idPrefix}-title-error` : undefined
             }
             {...register('title')}
-            className="mt-1.5 block min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            className="mt-1.5 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none sm:text-sm"
           />
           {errors.title ? (
             <p
@@ -180,7 +187,7 @@ export function TaskFormModal({
               errors.description ? `${idPrefix}-description-error` : undefined
             }
             {...register('description')}
-            className="mt-1.5 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+            className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none sm:text-sm"
           />
           {errors.description ? (
             <p
@@ -200,17 +207,17 @@ export function TaskFormModal({
             >
               Status
             </label>
-            <select
+            <SelectField
               id={`${idPrefix}-status`}
+              wrapperClassName="mt-1.5"
               {...register('status')}
-              className="mt-1.5 block min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
             >
               {TASK_STATUS_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {opt.label} ({opt.value})
+                  {opt.label}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </div>
 
           <div>
@@ -220,17 +227,17 @@ export function TaskFormModal({
             >
               Priority
             </label>
-            <select
+            <SelectField
               id={`${idPrefix}-priority`}
+              wrapperClassName="mt-1.5"
               {...register('priority')}
-              className="mt-1.5 block min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
             >
               {TASK_PRIORITY_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {opt.label} ({opt.value})
+                  {opt.label}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </div>
         </div>
 
@@ -246,7 +253,7 @@ export function TaskFormModal({
               id={`${idPrefix}-due-date`}
               type="date"
               {...register('dueDate')}
-              className="mt-1.5 block min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+              className="mt-1.5 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 tabular-nums focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none sm:text-sm"
             />
           </div>
 
@@ -257,10 +264,10 @@ export function TaskFormModal({
             >
               Assignee
             </label>
-            <select
+            <SelectField
               id={`${idPrefix}-assignee`}
+              wrapperClassName="mt-1.5"
               {...register('assigneeId')}
-              className="mt-1.5 block min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
             >
               <option value="">Unassigned</option>
               {userOptions.map((option) => (
@@ -268,7 +275,7 @@ export function TaskFormModal({
                   {option.name}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </div>
         </div>
 
@@ -277,20 +284,43 @@ export function TaskFormModal({
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="inline-flex min-h-11 items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 disabled:text-slate-400"
+            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 disabled:text-slate-400"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex min-h-11 items-center justify-center rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 disabled:bg-slate-400"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 disabled:bg-slate-400"
           >
-            {isSubmitting
-              ? 'Saving...'
-              : mode === 'create'
-                ? 'Create task'
-                : 'Save changes'}
+            {isSubmitting ? (
+              <>
+                <Loader2
+                  className="h-4 w-4 animate-spin"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>Saving...</span>
+              </>
+            ) : mode === 'create' ? (
+              <>
+                <Plus
+                  className="h-4 w-4"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>Create task</span>
+              </>
+            ) : (
+              <>
+                <Check
+                  className="h-4 w-4"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>Save changes</span>
+              </>
+            )}
           </button>
         </div>
       </form>

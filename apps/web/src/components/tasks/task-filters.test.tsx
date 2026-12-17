@@ -2,13 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { UserOption } from '@/lib/types';
 import {
+  ActiveFilterChips,
   MobileFilterDrawer,
   TaskFilterFields,
   type TaskFilterState,
 } from './task-filters';
 import { TasksView } from './tasks-view';
-import type { UserOption } from '@/lib/types';
 
 const replaceMock = vi.fn();
 let currentSearchString = '';
@@ -66,7 +67,7 @@ const DEFAULT_FILTERS: TaskFilterState = {
   sort: 'createdAt:desc',
 };
 
-describe('TaskFilterFields, MobileFilterDrawer, and TasksView debounced search', () => {
+describe('TaskFilterFields, ActiveFilterChips, MobileFilterDrawer, and TasksView controls', () => {
   beforeEach(() => {
     currentSearchString = '';
     replaceMock.mockReset();
@@ -76,7 +77,7 @@ describe('TaskFilterFields, MobileFilterDrawer, and TasksView debounced search',
     vi.useRealTimers();
   });
 
-  it('renders status, priority, assignee, and sort controls and invokes callbacks on selection', async () => {
+  it('renders status, priority, assignee, and sort controls with human labels and invokes callbacks on selection', async () => {
     const user = userEvent.setup();
     const onChangeFilter = vi.fn();
     const onResetFilters = vi.fn();
@@ -91,6 +92,10 @@ describe('TaskFilterFields, MobileFilterDrawer, and TasksView debounced search',
         hasActiveFilters={true}
       />,
     );
+
+    expect(screen.getByRole('option', { name: 'To Do' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'In Progress' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Done' })).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText(/status/i), 'IN_PROGRESS');
     expect(onChangeFilter).toHaveBeenCalledWith('status', 'IN_PROGRESS');
@@ -108,10 +113,10 @@ describe('TaskFilterFields, MobileFilterDrawer, and TasksView debounced search',
     expect(onResetFilters).toHaveBeenCalledTimes(1);
   });
 
-  it('opens mobile filter drawer, applies filter changes, clears all filters, and closes via Escape or Apply view', async () => {
+  it('stages draft changes inside MobileFilterDrawer without inline duplicate reset, committing on Apply filters and clearing on Clear all', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
-    const onChangeFilter = vi.fn();
+    const onApplyFilters = vi.fn();
     const onResetFilters = vi.fn();
 
     render(
@@ -125,7 +130,7 @@ describe('TaskFilterFields, MobileFilterDrawer, and TasksView debounced search',
           sort: 'createdAt:desc',
         }}
         userOptions={USER_OPTIONS}
-        onChangeFilter={onChangeFilter}
+        onApplyFilters={onApplyFilters}
         onResetFilters={onResetFilters}
         hasActiveFilters={true}
       />,
@@ -133,21 +138,74 @@ describe('TaskFilterFields, MobileFilterDrawer, and TasksView debounced search',
 
     const dialog = screen.getByRole('dialog', { name: /filter and sort tasks/i });
     expect(dialog).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole('button', { name: /reset filters/i }),
+    ).not.toBeInTheDocument();
 
     await user.selectOptions(within(dialog).getByLabelText(/status/i), 'DONE');
-    expect(onChangeFilter).toHaveBeenCalledWith('status', 'DONE');
+    await user.selectOptions(within(dialog).getByLabelText(/priority/i), 'HIGH');
+    expect(onApplyFilters).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole('button', { name: /apply filters/i }));
+    expect(onApplyFilters).toHaveBeenCalledWith({
+      status: 'DONE',
+      priority: 'HIGH',
+      assigneeId: '',
+      sort: 'createdAt:desc',
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
 
     await user.click(within(dialog).getByRole('button', { name: /clear all/i }));
     expect(onResetFilters).toHaveBeenCalledTimes(1);
-
-    await user.click(within(dialog).getByRole('button', { name: /apply view/i }));
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(2);
 
     await user.keyboard('{Escape}');
-    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(onClose).toHaveBeenCalledTimes(3);
   });
 
-  it('debounces search input updates by 300ms and opens/clears the mobile filter drawer in TasksView', () => {
+  it('renders dismissible ActiveFilterChips for active filters and search query', async () => {
+    const user = userEvent.setup();
+    const onRemoveFilter = vi.fn();
+    const onClearSearch = vi.fn();
+    const onClearAll = vi.fn();
+
+    render(
+      <ActiveFilterChips
+        filters={{
+          status: 'IN_PROGRESS',
+          priority: 'HIGH',
+          assigneeId: '11111111-1111-4111-8111-111111111102',
+          sort: 'priority:desc',
+        }}
+        searchQuery="auth"
+        userOptions={USER_OPTIONS}
+        onRemoveFilter={onRemoveFilter}
+        onClearSearch={onClearSearch}
+        onClearAll={onClearAll}
+      />,
+    );
+
+    expect(screen.getByText('Search: "auth"')).toBeInTheDocument();
+    expect(screen.getByText('Status: In Progress')).toBeInTheDocument();
+    expect(screen.getByText('Priority: High')).toBeInTheDocument();
+    expect(screen.getByText('Assignee: Alice Nguyen')).toBeInTheDocument();
+    expect(screen.getByText('Sort: Priority')).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: /remove status: in progress filter/i }),
+    );
+    expect(onRemoveFilter).toHaveBeenCalledWith('status');
+
+    await user.click(
+      screen.getByRole('button', { name: /remove search: "auth" filter/i }),
+    );
+    expect(onClearSearch).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: /clear all/i }));
+    expect(onClearAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('debounces search input by 300ms, switches segmented status tabs & List/Board view, and clears via mobile filter drawer in TasksView', () => {
     vi.useFakeTimers();
     currentSearchString = 'status=TODO';
 
@@ -176,6 +234,18 @@ describe('TaskFilterFields, MobileFilterDrawer, and TasksView debounced search',
     });
     expect(replaceMock).toHaveBeenCalledWith(
       '/tasks?status=TODO&q=authentication',
+      { scroll: false },
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: /in progress/i }));
+    expect(replaceMock).toHaveBeenLastCalledWith(
+      '/tasks?status=IN_PROGRESS',
+      { scroll: false },
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /^board$/i }));
+    expect(replaceMock).toHaveBeenLastCalledWith(
+      '/tasks?status=TODO&view=board',
       { scroll: false },
     );
 

@@ -1,8 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { TaskFormModal } from './task-form-modal';
 import type { TaskItem, UserOption } from '@/lib/types';
+import { TaskFormModal } from './task-form-modal';
 
 const USER_OPTIONS: UserOption[] = [
   { id: '11111111-1111-4111-8111-111111111102', name: 'Alice Nguyen' },
@@ -34,7 +34,7 @@ const EXISTING_TASK: TaskItem = {
 };
 
 describe('TaskFormModal', () => {
-  it('validates required title with Zod, renders assignee options, and blocks submission when blank', async () => {
+  it('validates required title with Zod, renders clean human option labels without enum leaks, and blocks blank submission', async () => {
     const user = userEvent.setup();
     const onSubmitTask = vi.fn().mockResolvedValue(undefined);
     const onClose = vi.fn();
@@ -54,6 +54,13 @@ describe('TaskFormModal', () => {
     expect(screen.getByRole('option', { name: 'Unassigned' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Alice Nguyen' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Bob Martinez' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'To Do' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'In Progress' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Done' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Low' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Medium' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'High' })).toBeInTheDocument();
+    expect(screen.queryByText(/IN_PROGRESS/)).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/title/i), '   ');
     await user.click(screen.getByRole('button', { name: /create task/i }));

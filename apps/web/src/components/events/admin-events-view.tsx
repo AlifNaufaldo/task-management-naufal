@@ -1,8 +1,17 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import {
+  Activity,
+  AlertCircle,
+  Code2,
+  RotateCcw,
+  ShieldAlert,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { Pagination } from '@/components/ui/pagination';
+import { SelectField } from '@/components/ui/select-field';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { formatDateTime } from '@/lib/task-helpers';
 import {
@@ -56,6 +65,7 @@ export function AdminEventsView() {
     queryKey: ['events', 'stats', statsQueryString],
     queryFn: () =>
       apiFetch<EventStatsResponse>(`/events/stats?${statsQueryString}`),
+    placeholderData: keepPreviousData,
     enabled: isAdmin,
   });
 
@@ -63,6 +73,7 @@ export function AdminEventsView() {
     queryKey: ['events', 'list', eventsQueryString],
     queryFn: () =>
       apiFetch<PaginatedResponse<EventRecord>>(`/events?${eventsQueryString}`),
+    placeholderData: keepPreviousData,
     enabled: isAdmin,
   });
 
@@ -70,26 +81,35 @@ export function AdminEventsView() {
     return (
       <section
         aria-labelledby="forbidden-heading"
-        className="rounded-lg border border-amber-300 bg-amber-50 p-6"
+        className="rounded-xl border border-amber-300 bg-amber-50 p-6"
       >
-        <h1
-          id="forbidden-heading"
-          className="text-lg font-semibold tracking-tight text-amber-950"
-        >
-          403: Administrator access required
-        </h1>
-        <p className="mt-1.5 text-sm text-amber-900">
-          Your account ({user.email}) has standard team member access. Event
-          analytics and raw telemetry logs are restricted to workspace
-          administrators.
-        </p>
-        <div className="mt-4">
-          <Link
-            href="/tasks"
-            className="inline-flex min-h-11 items-center justify-center rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
-          >
-            Return to workspace tasks
-          </Link>
+        <div className="flex items-start gap-3">
+          <ShieldAlert
+            className="mt-0.5 h-5 w-5 shrink-0 text-amber-800"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <div>
+            <h1
+              id="forbidden-heading"
+              className="text-lg font-semibold tracking-tight text-amber-950"
+            >
+              403: Administrator access required
+            </h1>
+            <p className="mt-1.5 text-sm text-amber-900">
+              Your account ({user.email}) has standard team member access. Event
+              analytics and raw telemetry logs are restricted to workspace
+              administrators.
+            </p>
+            <div className="mt-4">
+              <Link
+                href="/tasks"
+                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              >
+                Return to workspace tasks
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
     );
@@ -112,9 +132,13 @@ export function AdminEventsView() {
     <section aria-labelledby="events-dashboard-heading" className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
+          <div className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-slate-600">
+            <Activity className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <span>Telemetry &amp; Audit</span>
+          </div>
           <h1
             id="events-dashboard-heading"
-            className="text-2xl font-semibold tracking-tight text-slate-900"
+            className="mt-1 text-2xl font-semibold tracking-tight text-slate-900"
           >
             Event Analytics
           </h1>
@@ -123,7 +147,11 @@ export function AdminEventsView() {
           </p>
         </div>
 
-        <div className="flex items-center gap-1 rounded-md border border-slate-300 bg-white p-1">
+        <div
+          role="group"
+          aria-label="Analytics time window"
+          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1"
+        >
           {WINDOW_OPTIONS.map((windowDays) => {
             const active = days === windowDays;
             return (
@@ -132,7 +160,7 @@ export function AdminEventsView() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setDays(windowDays)}
-                className={`inline-flex min-h-9 items-center rounded px-3 py-1 text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${
+                className={`inline-flex min-h-11 min-w-12 items-center justify-center rounded-lg px-3 py-1.5 text-xs font-semibold tabular-nums transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${
                   active
                     ? 'bg-slate-900 text-white'
                     : 'text-slate-700 hover:bg-slate-100'
@@ -150,7 +178,7 @@ export function AdminEventsView() {
           {[0, 1, 2, 3].map((idx) => (
             <div
               key={idx}
-              className="rounded-lg border border-slate-200 bg-white p-4"
+              className="rounded-xl border border-slate-200 bg-white p-4"
             >
               <div className="h-3 w-24 rounded bg-slate-200" />
               <div className="mt-3 h-7 w-16 rounded bg-slate-200" />
@@ -160,9 +188,13 @@ export function AdminEventsView() {
       ) : statsQuery.isError ? (
         <div
           role="alert"
-          className="rounded-lg border border-red-300 bg-red-50 p-5"
+          className="rounded-xl border border-red-300 bg-red-50 p-5"
         >
-          <p className="text-sm text-red-800">
+          <div className="flex items-center gap-2 text-sm font-semibold text-red-900">
+            <AlertCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>Failed to load statistics</span>
+          </div>
+          <p className="mt-1 text-sm text-red-800">
             {statsQuery.error instanceof ApiError
               ? statsQuery.error.message
               : 'Failed to load aggregated event statistics.'}
@@ -170,50 +202,54 @@ export function AdminEventsView() {
           <button
             type="button"
             onClick={() => void statsQuery.refetch()}
-            className="mt-3 inline-flex min-h-11 items-center rounded-md border border-red-400 bg-white px-3.5 py-1.5 text-xs font-medium text-red-900 hover:bg-red-100"
+            className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-red-400 bg-white px-3.5 py-1.5 text-xs font-medium text-red-900 hover:bg-red-100"
           >
             Retry stats
           </button>
         </div>
       ) : stats ? (
-        <>
+        <div
+          className={`space-y-6 transition-opacity ${
+            statsQuery.isPlaceholderData ? 'opacity-70' : 'opacity-100'
+          }`}
+        >
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <div className="rounded-lg border border-slate-200 bg-white p-4">
+            <div className="rounded-xl border border-slate-200/90 bg-white p-4">
               <p className="text-xs font-medium text-slate-600">Total events</p>
-              <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900">
+              <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">
                 {stats.total.toLocaleString()}
               </p>
             </div>
-            <div className="rounded-lg border border-slate-200 bg-white p-4">
+            <div className="rounded-xl border border-slate-200/90 bg-white p-4">
               <p className="text-xs font-medium text-slate-600">Unique users</p>
-              <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900">
+              <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">
                 {stats.uniqueUsers.toLocaleString()}
               </p>
             </div>
-            <div className="rounded-lg border border-slate-200 bg-white p-4">
+            <div className="rounded-xl border border-slate-200/90 bg-white p-4">
               <p className="text-xs font-medium text-slate-600">
                 Unique sessions
               </p>
-              <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900">
+              <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">
                 {stats.uniqueSessions.toLocaleString()}
               </p>
             </div>
-            <div className="rounded-lg border border-slate-200 bg-white p-4">
+            <div className="rounded-xl border border-slate-200/90 bg-white p-4">
               <p className="text-xs font-medium text-slate-600">Window</p>
-              <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900">
+              <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">
                 Last {days} days
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
-            <div className="rounded-lg border border-slate-200 bg-white p-5 lg:col-span-3">
+            <div className="rounded-xl border border-slate-200/90 bg-white p-5 lg:col-span-3">
               <div className="flex items-baseline justify-between gap-2">
                 <h2 className="text-base font-semibold tracking-tight text-slate-900">
                   Ingested events per UTC day (last {days} days)
                 </h2>
                 {nameFilter ? (
-                  <span className="text-xs font-medium text-slate-600">
+                  <span className="font-mono text-xs font-medium text-slate-600">
                     Filtered: {nameFilter}
                   </span>
                 ) : null}
@@ -244,7 +280,7 @@ export function AdminEventsView() {
                           title={`${bucket.date}: ${bucket.count} events`}
                           className="group flex h-full flex-1 flex-col items-center justify-end"
                         >
-                          <span className="mb-1 hidden text-[10px] font-semibold text-slate-700 group-hover:block">
+                          <span className="mb-1 hidden font-mono text-[10px] font-semibold text-slate-700 tabular-nums group-hover:block">
                             {bucket.count}
                           </span>
                           <div
@@ -259,7 +295,7 @@ export function AdminEventsView() {
                       );
                     })}
                   </div>
-                  <div className="mt-2 flex items-center justify-between text-xs text-slate-600">
+                  <div className="mt-2 flex items-center justify-between text-xs text-slate-600 tabular-nums">
                     <span>{stats.byDay[0]?.date}</span>
                     <span>
                       Peak: {maxDayCount} {maxDayCount === 1 ? 'event' : 'events'}
@@ -270,7 +306,7 @@ export function AdminEventsView() {
               )}
             </div>
 
-            <div className="rounded-lg border border-slate-200 bg-white p-5 lg:col-span-2">
+            <div className="rounded-xl border border-slate-200/90 bg-white p-5 lg:col-span-2">
               <h2 className="text-base font-semibold tracking-tight text-slate-900">
                 Volume by event type
               </h2>
@@ -291,7 +327,7 @@ export function AdminEventsView() {
                           <span className="font-mono font-medium text-slate-900">
                             {row.name}
                           </span>
-                          <span className="font-semibold text-slate-700">
+                          <span className="font-semibold text-slate-700 tabular-nums">
                             {row.count.toLocaleString()}
                           </span>
                         </div>
@@ -308,18 +344,18 @@ export function AdminEventsView() {
               )}
             </div>
           </div>
-        </>
+        </div>
       ) : null}
 
-      <div className="rounded-lg border border-slate-200 bg-white p-5">
+      <div className="rounded-xl border border-slate-200/90 bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
           <div>
             <h2 className="text-base font-semibold tracking-tight text-slate-900">
               Raw event log
             </h2>
             <p className="mt-0.5 text-xs text-slate-600">
-              Inspect ingested payloads ordered newest-first. Click any row to
-              expand JSON properties.
+              Inspect ingested payloads ordered newest-first. Click any row
+              action to expand JSON properties.
             </p>
           </div>
           {hasLogFilters ? (
@@ -331,9 +367,10 @@ export function AdminEventsView() {
                 setToDate('');
                 setPage(1);
               }}
-              className="inline-flex min-h-9 items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
             >
-              Reset log filters
+              <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Reset log filters</span>
             </button>
           ) : null}
         </div>
@@ -346,14 +383,14 @@ export function AdminEventsView() {
             >
               Event name
             </label>
-            <select
+            <SelectField
               id="events-filter-name"
+              wrapperClassName="mt-1"
               value={nameFilter}
               onChange={(event) => {
                 setNameFilter(event.target.value as EventName | '');
                 setPage(1);
               }}
-              className="mt-1 block min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
             >
               <option value="">All event names</option>
               {ALLOWED_EVENT_NAMES.map((eventName) => (
@@ -361,7 +398,7 @@ export function AdminEventsView() {
                   {eventName}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </div>
 
           <div>
@@ -379,7 +416,7 @@ export function AdminEventsView() {
                 setFromDate(event.target.value);
                 setPage(1);
               }}
-              className="mt-1 block min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+              className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 tabular-nums focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none sm:text-sm"
             />
           </div>
 
@@ -398,7 +435,7 @@ export function AdminEventsView() {
                 setToDate(event.target.value);
                 setPage(1);
               }}
-              className="mt-1 block min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+              className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 tabular-nums focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none sm:text-sm"
             />
           </div>
         </div>
@@ -407,13 +444,13 @@ export function AdminEventsView() {
           <div role="status" className="mt-5 space-y-2">
             <p className="text-xs text-slate-600">Loading event log...</p>
             {[0, 1, 2, 3].map((idx) => (
-              <div key={idx} className="h-10 w-full rounded bg-slate-100" />
+              <div key={idx} className="h-11 w-full rounded-lg bg-slate-100" />
             ))}
           </div>
         ) : eventsQuery.isError ? (
           <div
             role="alert"
-            className="mt-5 rounded-md border border-red-300 bg-red-50 p-4"
+            className="mt-5 rounded-lg border border-red-300 bg-red-50 p-4"
           >
             <p className="text-sm text-red-800">
               {eventsQuery.error instanceof ApiError
@@ -423,13 +460,13 @@ export function AdminEventsView() {
             <button
               type="button"
               onClick={() => void eventsQuery.refetch()}
-              className="mt-2 inline-flex min-h-11 items-center rounded-md border border-red-400 bg-white px-3 py-1.5 text-xs font-medium text-red-900 hover:bg-red-100"
+              className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-red-400 bg-white px-3.5 py-1.5 text-xs font-medium text-red-900 hover:bg-red-100"
             >
               Retry log
             </button>
           </div>
         ) : eventsData && eventsData.items.length === 0 ? (
-          <div className="mt-5 rounded-md border border-slate-200 bg-slate-50 p-6 text-center">
+          <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-6 text-center">
             <p className="text-sm font-medium text-slate-800">
               No events match the selected filters.
             </p>
@@ -438,8 +475,12 @@ export function AdminEventsView() {
             </p>
           </div>
         ) : eventsData ? (
-          <div className="mt-5 space-y-4">
-            <div className="overflow-x-auto rounded-md border border-slate-200">
+          <div
+            className={`mt-5 space-y-4 transition-opacity ${
+              eventsQuery.isPlaceholderData ? 'opacity-70' : 'opacity-100'
+            }`}
+          >
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
               <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
                 <thead className="bg-slate-50 text-slate-700">
                   <tr>
@@ -469,11 +510,11 @@ export function AdminEventsView() {
                           <div className="font-mono font-semibold text-slate-900">
                             {item.name}
                           </div>
-                          <div className="mt-0.5 font-mono text-[11px] text-slate-500">
+                          <div className="mt-0.5 font-mono text-[11px] text-slate-500 tabular-nums">
                             {item.eventId.slice(0, 12)}
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-slate-700">
+                        <td className="px-3 py-2.5 whitespace-nowrap text-slate-700 tabular-nums">
                           {formatDateTime(item.receivedAt)}
                         </td>
                         <td className="px-3 py-2.5">
@@ -489,7 +530,7 @@ export function AdminEventsView() {
                         <td className="max-w-52 truncate px-3 py-2.5 text-slate-700">
                           {item.url}
                         </td>
-                        <td className="px-3 py-2.5">
+                        <td className="px-3 py-2">
                           <button
                             type="button"
                             aria-expanded={isExpanded}
@@ -498,12 +539,17 @@ export function AdminEventsView() {
                                 isExpanded ? null : item.eventId,
                               )
                             }
-                            className="inline-flex min-h-8 items-center rounded border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
                           >
-                            {isExpanded ? 'Hide JSON' : 'Inspect JSON'}
+                            <Code2
+                              className="h-3.5 w-3.5"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                            <span>{isExpanded ? 'Hide JSON' : 'Inspect JSON'}</span>
                           </button>
                           {isExpanded ? (
-                            <pre className="mt-2 max-w-xs overflow-x-auto rounded border border-slate-200 bg-slate-950 p-2.5 font-mono text-[11px] text-slate-100">
+                            <pre className="mt-2 max-w-xs overflow-x-auto rounded-lg border border-slate-800 bg-slate-950 p-2.5 font-mono text-[11px] text-slate-100">
                               {JSON.stringify(item.properties ?? {}, null, 2)}
                             </pre>
                           ) : null}
@@ -515,32 +561,15 @@ export function AdminEventsView() {
               </table>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
-              <span>
-                Page {eventsData.page} of {eventsData.totalPages} (
-                {eventsData.total.toLocaleString()} events)
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={eventsData.page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:text-slate-400"
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  disabled={eventsData.page >= eventsData.totalPages}
-                  onClick={() =>
-                    setPage((p) => Math.min(eventsData.totalPages, p + 1))
-                  }
-                  className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:text-slate-400"
-                >
-                  Next
-                </button>
-              </div>
-            </div>
+            <Pagination
+              ariaLabel="Events log pagination"
+              page={eventsData.page}
+              limit={eventsData.limit}
+              total={eventsData.total}
+              totalPages={eventsData.totalPages}
+              itemLabel={eventsData.total === 1 ? 'event' : 'events'}
+              onPageChange={(nextPage) => setPage(nextPage)}
+            />
           </div>
         ) : null}
       </div>
