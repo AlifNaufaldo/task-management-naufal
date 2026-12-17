@@ -4,10 +4,12 @@ import { defineConfig, env } from 'prisma/config';
 
 const rootEnv = resolve(import.meta.dirname, '../../.env');
 const localEnv = resolve(import.meta.dirname, '.env');
-if (existsSync(rootEnv)) {
-  process.loadEnvFile(rootEnv);
-} else if (existsSync(localEnv)) {
-  process.loadEnvFile(localEnv);
+if (!process.env.DATABASE_URL) {
+  if (existsSync(rootEnv)) {
+    process.loadEnvFile(rootEnv);
+  } else if (existsSync(localEnv)) {
+    process.loadEnvFile(localEnv);
+  }
 }
 
 export default defineConfig({

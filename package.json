@@ -16,7 +16,7 @@
     "db:migrate": "npm run db:migrate --workspace=apps/api",
     "db:seed": "npm run db:seed --workspace=apps/api",
     "test": "npm run test --workspaces",
-    "lint": "oxlint apps/api/src apps/web/src",
+    "lint": "oxlint apps/api/src apps/api/test apps/web/src scripts",
     "events:verify": "node scripts/verify-events.mjs"
   },
   "devDependencies": {

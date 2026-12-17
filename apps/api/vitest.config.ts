@@ -6,6 +6,9 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     root: './',
+    fileParallelism: false,
+    testTimeout: 30000,
+    hookTimeout: 30000,
     include: ['src/**/*.spec.ts', 'test/**/*.spec.ts'],
   },
   plugins: [
