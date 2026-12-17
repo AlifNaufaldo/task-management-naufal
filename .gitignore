@@ -1,0 +1,12 @@
+PLAN.md
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+.next/
+coverage/
+*.tsbuildinfo
+.DS_Store
+apps/api/src/generated/
+next-env.d.ts
