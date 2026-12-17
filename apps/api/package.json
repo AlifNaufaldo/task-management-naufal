@@ -4,12 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "nest start --watch",
-    "build": "nest build",
+    "postinstall": "prisma generate",
+    "dev": "prisma generate && nest start --watch",
+    "build": "prisma generate && nest build",
     "start": "node dist/main.js",
-    "test": "vitest run",
-    "db:migrate": "prisma migrate deploy",
-    "db:seed": "node --experimental-strip-types prisma/seed.ts",
+    "test": "prisma generate && vitest run",
+    "db:migrate": "prisma migrate deploy && prisma generate",
+    "db:seed": "npm run build && node prisma/seed.ts",
     "smoke": "node scripts/smoke-gate.mjs"
   },
   "dependencies": {
