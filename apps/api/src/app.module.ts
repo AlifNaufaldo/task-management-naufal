@@ -4,9 +4,11 @@ import { APP_GUARD } from '@nestjs/core';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AuthModule } from './auth/auth.module.js';
 import { ensureProcessEnvLoaded, getEnv, validateEnv } from './config/env.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
+import { UsersModule } from './users/users.module.js';
 
 ensureProcessEnvLoaded();
 
@@ -48,6 +50,8 @@ export class AppController {
       }),
     }),
     DatabaseModule,
+    AuthModule,
+    UsersModule,
     HealthModule,
   ],
   controllers: [AppController],
