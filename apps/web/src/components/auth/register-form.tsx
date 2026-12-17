@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { ApiError, apiFetch } from '@/lib/api-client';
+import { track } from '@/lib/tracker';
 import type { AuthUser } from '@/lib/types';
 
 const registerSchema = z.object({
@@ -49,7 +50,7 @@ export function RegisterForm() {
   const onSubmit = async (values: RegisterFormValues) => {
     setServerError(null);
     try {
-      await apiFetch<{ user: AuthUser }>('/auth/register', {
+      const result = await apiFetch<{ user: AuthUser }>('/auth/register', {
         method: 'POST',
         body: {
           name: values.name.trim(),
@@ -58,6 +59,7 @@ export function RegisterForm() {
         },
         skipAuthRefresh: true,
       });
+      track('register', { role: result.user.role }, { immediate: true });
       router.replace('/tasks');
       router.refresh();
     } catch (err) {

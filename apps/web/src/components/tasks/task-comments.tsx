@@ -11,6 +11,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { canMutateComment, formatDateTime } from '@/lib/task-helpers';
+import { track } from '@/lib/tracker';
 import type { PaginatedResponse, TaskComment } from '@/lib/types';
 import { useCurrentUser } from '@/providers/auth-provider';
 
@@ -69,6 +70,11 @@ export function TaskCommentsSection({
     onSuccess: async (created) => {
       reset({ body: '' });
       setSubmitError(null);
+      track('comment_added', {
+        taskId,
+        commentId: created.id,
+        bodyLength: created.body.length,
+      });
       onCommentAdded?.(created);
       await queryClient.invalidateQueries({
         queryKey: ['tasks', taskId, 'comments'],

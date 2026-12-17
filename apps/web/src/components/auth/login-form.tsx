@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { ApiError, apiFetch } from '@/lib/api-client';
+import { track } from '@/lib/tracker';
 import type { AuthUser } from '@/lib/types';
 
 const loginSchema = z.object({
@@ -70,7 +71,7 @@ export function LoginForm({ sessionExpired }: { sessionExpired: boolean }) {
   const onSubmit = async (values: LoginFormValues) => {
     setServerError(null);
     try {
-      await apiFetch<{ user: AuthUser }>('/auth/login', {
+      const result = await apiFetch<{ user: AuthUser }>('/auth/login', {
         method: 'POST',
         body: {
           email: values.email.trim().toLowerCase(),
@@ -78,6 +79,7 @@ export function LoginForm({ sessionExpired }: { sessionExpired: boolean }) {
         },
         skipAuthRefresh: true,
       });
+      track('login', { role: result.user.role }, { immediate: true });
       router.replace('/tasks');
       router.refresh();
     } catch (err) {

@@ -28,6 +28,7 @@ import {
   TASK_SORT_OPTIONS,
   TASK_STATUS_OPTIONS,
 } from '@/lib/task-helpers';
+import { track } from '@/lib/tracker';
 import type {
   PaginatedResponse,
   TaskItem,
@@ -112,6 +113,11 @@ export function TasksView() {
     }
 
     const timer = window.setTimeout(() => {
+      if (trimmedInput.length > 0) {
+        track('search_performed', {
+          queryLength: trimmedInput.length,
+        });
+      }
       updateUrlParams({ q: trimmedInput || null }, true);
     }, 300);
 
@@ -161,19 +167,39 @@ export function TasksView() {
         method: 'POST',
         body: payload,
       }),
-    onSuccess: async () => {
+    onSuccess: async (created) => {
+      track('task_created', {
+        taskId: created.id,
+        status: created.status,
+        priority: created.priority,
+        hasAssignee: Boolean(created.assigneeId),
+      });
       await queryClient.invalidateQueries({ queryKey: ['tasks'] });
     },
   });
 
   const quickStatusMutation = useMutation({
-    mutationFn: ({ id, nextStatus }: { id: string; nextStatus: TaskStatus }) =>
+    mutationFn: ({
+      id,
+      previousStatus,
+      nextStatus,
+    }: {
+      id: string;
+      previousStatus: TaskStatus;
+      nextStatus: TaskStatus;
+    }) =>
       apiFetch<TaskItem>(`/tasks/${id}`, {
         method: 'PATCH',
         body: { status: nextStatus },
-      }),
-    onSuccess: async (updated) => {
+      }).then((updated) => ({ updated, previousStatus })),
+    onSuccess: async ({ updated, previousStatus }) => {
       setStatusError(null);
+      track('task_status_changed', {
+        taskId: updated.id,
+        fromStatus: previousStatus,
+        toStatus: updated.status,
+        source: 'list',
+      });
       queryClient.setQueryData(
         ['tasks', 'detail', updated.id],
         updated,
@@ -190,6 +216,10 @@ export function TasksView() {
   });
 
   const handleFilterChange = (key: keyof TaskFilterState, value: string) => {
+    track('filter_applied', {
+      filter: key,
+      value: value || 'all',
+    });
     if (key === 'sort') {
       updateUrlParams(
         { sort: value === 'createdAt:desc' ? null : value },
@@ -201,6 +231,7 @@ export function TasksView() {
   };
 
   const handleClearAllFilters = () => {
+    track('filter_applied', { filter: 'reset', value: 'all' });
     setSearchInput('');
     router.replace(pathname, { scroll: false });
   };
@@ -496,6 +527,7 @@ export function TasksView() {
                             onChange={(event) =>
                               quickStatusMutation.mutate({
                                 id: task.id,
+                                previousStatus: task.status,
                                 nextStatus: event.target.value as TaskStatus,
                               })
                             }

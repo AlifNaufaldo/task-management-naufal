@@ -26,6 +26,7 @@ import {
   formatShortDate,
   TASK_STATUS_OPTIONS,
 } from '@/lib/task-helpers';
+import { track } from '@/lib/tracker';
 import type { TaskItem, TaskStatus, UserOption } from '@/lib/types';
 import { useCurrentUser } from '@/providers/auth-provider';
 
@@ -50,13 +51,25 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
   });
 
   const statusMutation = useMutation({
-    mutationFn: (nextStatus: TaskStatus) =>
+    mutationFn: ({
+      previousStatus,
+      nextStatus,
+    }: {
+      previousStatus: TaskStatus;
+      nextStatus: TaskStatus;
+    }) =>
       apiFetch<TaskItem>(`/tasks/${taskId}`, {
         method: 'PATCH',
         body: { status: nextStatus },
-      }),
-    onSuccess: async (updated) => {
+      }).then((updated) => ({ updated, previousStatus })),
+    onSuccess: async ({ updated, previousStatus }) => {
       setActionError(null);
+      track('task_status_changed', {
+        taskId: updated.id,
+        fromStatus: previousStatus,
+        toStatus: updated.status,
+        source: 'detail',
+      });
       queryClient.setQueryData(['tasks', 'detail', taskId], updated);
       await queryClient.invalidateQueries({ queryKey: ['tasks', 'list'] });
     },
@@ -70,13 +83,32 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
   });
 
   const editMutation = useMutation({
-    mutationFn: (payload: TaskMutationPayload) =>
+    mutationFn: ({
+      previousStatus,
+      payload,
+    }: {
+      previousStatus: TaskStatus;
+      payload: TaskMutationPayload;
+    }) =>
       apiFetch<TaskItem>(`/tasks/${taskId}`, {
         method: 'PATCH',
         body: payload,
-      }),
-    onSuccess: async (updated) => {
+      }).then((updated) => ({ updated, previousStatus })),
+    onSuccess: async ({ updated, previousStatus }) => {
       setActionError(null);
+      track('task_updated', {
+        taskId: updated.id,
+        status: updated.status,
+        priority: updated.priority,
+      });
+      if (updated.status !== previousStatus) {
+        track('task_status_changed', {
+          taskId: updated.id,
+          fromStatus: previousStatus,
+          toStatus: updated.status,
+          source: 'edit_modal',
+        });
+      }
       queryClient.setQueryData(['tasks', 'detail', taskId], updated);
       await queryClient.invalidateQueries({ queryKey: ['tasks', 'list'] });
     },
@@ -88,6 +120,7 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
         method: 'DELETE',
       }),
     onSuccess: async () => {
+      track('task_deleted', { taskId });
       await queryClient.invalidateQueries({ queryKey: ['tasks'] });
       router.replace('/tasks');
     },
@@ -228,7 +261,10 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
                 value={task.status}
                 disabled={statusMutation.isPending}
                 onChange={(event) =>
-                  statusMutation.mutate(event.target.value as TaskStatus)
+                  statusMutation.mutate({
+                    previousStatus: task.status,
+                    nextStatus: event.target.value as TaskStatus,
+                  })
                 }
                 className="mt-1 block min-h-11 rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 disabled:opacity-60"
               >
@@ -300,7 +336,10 @@ export function TaskDetailView({ taskId }: { taskId: string }) {
             userOptions={userOptionsQuery.data?.items ?? []}
             onClose={() => setEditOpen(false)}
             onSubmitTask={async (payload) => {
-              await editMutation.mutateAsync(payload);
+              await editMutation.mutateAsync({
+                previousStatus: task.status,
+                payload,
+              });
             }}
           />
 

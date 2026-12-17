@@ -12,6 +12,7 @@ import {
   useState,
 } from 'react';
 import { apiFetch } from '@/lib/api-client';
+import { flushEventsNow, track } from '@/lib/tracker';
 import type { AuthUser } from '@/lib/types';
 
 type AuthContextValue = {
@@ -42,6 +43,8 @@ export function AuthProvider({
   const logout = useCallback(async () => {
     setIsLoggingOut(true);
     try {
+      track('logout', { role: user.role });
+      await flushEventsNow();
       await apiFetch<{ ok: boolean }>('/auth/logout', {
         method: 'POST',
         skipAuthRefresh: true,
@@ -54,7 +57,7 @@ export function AuthProvider({
       router.replace('/login?reauth=1');
       router.refresh();
     }
-  }, [queryClient, router]);
+  }, [queryClient, router, user.role]);
 
   const value = useMemo(
     () => ({
